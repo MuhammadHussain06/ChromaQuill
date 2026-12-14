@@ -7,7 +7,7 @@ A vibe-writing app. Every project gets its own look and its own soundtrack, so o
 - **Home screen:** every project as a folder (coloured by its background), total words and characters across projects, and a writing habit: today's words against a daily goal, current and best streak, and a 14-day chart.
 - **Projects and scenes:** scenes you can reorder, rename, import (.md) and export (.md, or the whole project as a .zip).
 - **Real pages:** text is laid out on A4 sheets that each hold a fixed number of lines, with sizes in points like a word processor. Every paragraph style snaps to the line grid, and headings keep with the next paragraph, so pages never cut a line.
-  - **Document:** pages stack like Word. Scroll or use the page buttons; one or two pages across.
+  - **Document:** continuous (one long sheet with dashed page breaks, the default on phones), or separate pages stacked like Word, one or two across.
   - **Notebook:** a yellow spiral pad. Pages flip up over the 3D spiral.
   - **Exercise book:** a two-page lined spread with a stapled binding. Pages turn over the binding.
   - **Book:** a storybook spread on textured paper with page edges. Pages turn like a printed book.

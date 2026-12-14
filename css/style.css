@@ -244,7 +244,7 @@ button { cursor: pointer; }
 .views button { display: inline-flex; gap: 2px; align-items: center; justify-content: center; }
 .views .pg { width: 10px; height: 14px; border: 1.5px solid currentColor; border-radius: 2px; }
 @media (max-width: 640px) {
-  .st-left #saved, .views, #zoomLbl { display: none; }
+  .st-left #saved, .zoom { display: none; }
   #pgNum { min-width: 0; }
 }
 
@@ -562,3 +562,16 @@ body.kbd #stage { bottom: 0; padding-bottom: 24px; }
 /* selection drawn on page copies; while dragging, copies accept the pointer so the drag can reach their text */
 ::highlight(cq-selection) { background-color: color-mix(in srgb, Highlight 85%, transparent); color: HighlightText; }
 .pages.selecting .ghost { pointer-events: auto; }
+
+/* Continuous Document view: one long sheet, page breaks drawn as dashed lines */
+.breaks { display: none; }
+.pages.flow .page { aspect-ratio: auto; }
+.pages.flow #editor { overflow: visible; }
+.pages.flow .pnum { display: none; }
+.pages.flow .breaks {
+  display: block; position: absolute; left: 0; right: 0; pointer-events: none;
+  background: repeating-linear-gradient(to bottom, transparent 0 calc(var(--ph) - 1px), color-mix(in srgb, var(--ink) 28%, transparent) calc(var(--ph) - 1px) var(--ph));
+  -webkit-mask-image: repeating-linear-gradient(90deg, #000 0 7px, transparent 7px 12px);
+  mask-image: repeating-linear-gradient(90deg, #000 0 7px, transparent 7px 12px);
+}
+.views .pg.long { height: 16px; width: 9px; border-style: solid; background: linear-gradient(currentColor 0 0) 50% 50% / 60% 1px no-repeat; }

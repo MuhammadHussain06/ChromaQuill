@@ -30,11 +30,14 @@ const pref = {
 };
 let zoom = parseFloat(pref.get('zoom', '1')) || 1;
 let docSpread = pref.get('spread', '0') === '1';
+// Continuous view suits touch screens, where selecting across separate sheets can't work.
+let docFlow = pref.get('flow', matchMedia('(pointer: coarse)').matches ? '1' : '0') === '1';
+const breaks = page.querySelector('.breaks');
 
 const styleOf = () => ['notebook', 'lined', 'book'].find(s => page.classList.contains(s)) || 'document';
 function mode() {
   const s = styleOf();
-  if (s === 'document') return 'scroll';
+  if (s === 'document') return docFlow ? 'flow' : 'scroll';
   if (s === 'notebook') return 'single';
   return stage.clientWidth >= 720 ? 'spread' : 'single';
 }
@@ -147,7 +150,7 @@ function build() {
   place(page, cur);
   page.querySelector('.pnum').textContent = cur + 1;
   sideOf(cur);
-  if (m === 'single') return;
+  if (m === 'single' || m === 'flow') return;
   const from = m === 'spread' ? pairStart(cur) : 0;
   const to = m === 'spread' ? from + 2 : total();
   for (let i = from; i < to; i++) {
@@ -208,7 +211,12 @@ function label() {
   page.querySelector('.pnum').textContent = cur + 1;
 }
 
+function flowPage() {
+  const y = stage.getBoundingClientRect().top + stage.clientHeight * .35 - editor.getBoundingClientRect().top;
+  return Math.max(0, Math.min(total() - 1, Math.floor(y / pageH)));
+}
 function visiblePage() {
+  if (mode() === 'flow') return flowPage();
   const mid = stage.getBoundingClientRect().top + stage.clientHeight / 2;
   let best = cur, dist = Infinity;
   for (const el of box.children) {
@@ -219,7 +227,7 @@ function visiblePage() {
   return best;
 }
 stage.addEventListener('scroll', () => {
-  if (mode() !== 'scroll') return;
+  if (mode() !== 'scroll' && mode() !== 'flow') return;
   const v = visiblePage();
   if (v !== shown) { shown = v; label(); }
 }, { passive: true });
@@ -231,11 +239,12 @@ function applyView() {
   root.style.setProperty('--zoom', zoom);
   zoomLbl.textContent = Math.round(zoom * 100) + '%';
   box.className = 'pages ' + m + (m === 'scroll' && docSpread ? ' two' : '') + ' ' + styleOf();
-  const vS = document.getElementById('vSingle'), vD = document.getElementById('vSpread');
-  vS.classList.toggle('on', !docSpread);
-  vD.classList.toggle('on', docSpread);
-  vS.disabled = vD.disabled = m !== 'scroll';
-  vD.title = m === 'scroll' ? 'Two pages side by side' : 'One or two pages is for Document; books always open as a spread';
+  const vF = document.getElementById('vFlow'), vS = document.getElementById('vSingle'), vD = document.getElementById('vSpread');
+  vF.classList.toggle('on', docFlow);
+  vS.classList.toggle('on', !docFlow && !docSpread);
+  vD.classList.toggle('on', !docFlow && docSpread);
+  vF.disabled = vS.disabled = vD.disabled = styleOf() !== 'document';
+  vD.title = styleOf() === 'document' ? 'Two pages side by side' : 'Views are for Document; books always open as a spread';
 }
 
 export function layout() {
@@ -243,12 +252,18 @@ export function layout() {
   // Measure the empty sheet; the editor's old height would otherwise stretch it.
   editor.style.height = '0px';
   const lh = parseFloat(getComputedStyle(editor).lineHeight) || 24;
+  const sheet = page.clientWidth * 1.4142;
   const bottom = Math.min(editor.offsetTop, page.clientWidth * .1);
-  const avail = page.clientHeight - editor.offsetTop - bottom;
+  const avail = sheet - editor.offsetTop - bottom;
   pageH = Math.max(3, Math.floor(avail / lh)) * lh;
-  editor.style.height = pageH + 'px';
+  const flow = mode() === 'flow';
+  editor.style.height = flow ? 'auto' : pageH + 'px';
+  page.style.minHeight = flow ? sheet + 'px' : '';
+  page.style.paddingBottom = flow ? bottom + 'px' : '';
+  root.style.setProperty('--ph', pageH + 'px');
   keepTogether();
   pad();
+  drawBreaks();
   cur = Math.min(cur, total() - 1);
   build();
   setTop(cur * pageH);
@@ -256,11 +271,22 @@ export function layout() {
   label();
 }
 
+function drawBreaks() {
+  if (mode() !== 'flow') return;
+  breaks.style.top = editor.offsetTop + 'px';
+  breaks.style.height = Math.max(0, (total() - 1) * pageH) + 'px';
+}
+
 export function reset() { cur = 0; shown = 0; stage.scrollTop = 0; layout(); }
 
 let refreshT;
 export function changed() {
   edits++;
+  if (mode() === 'flow') {
+    keepTogether(); pad(); drawBreaks();
+    shown = flowPage(); label();
+    return;
+  }
   const before = total();
   keepTogether();
   pad();
@@ -469,6 +495,7 @@ function followCaret() {
 // Moves the editor to page n, e.g. when the caret crosses a page edge.
 function go(n) {
   n = Math.max(0, Math.min(total() - 1, n));
+  if (mode() === 'flow') { shown = n; label(); return; }
   if (busy) { pending = n; return; }
   if (n === cur) { setTop(cur * pageH); return; }
   const m = mode();
@@ -478,6 +505,11 @@ function go(n) {
 }
 
 function scrollToPage(i, block = 'start', behavior = reduce.matches ? 'auto' : 'smooth') {
+  if (mode() === 'flow') {
+    const y = editor.getBoundingClientRect().top + i * pageH - stage.getBoundingClientRect().top - (i ? 24 : editor.offsetTop + 24);
+    stage.scrollTo({ top: stage.scrollTop + y, behavior });
+    return;
+  }
   const el = [...box.children].find(c => +c.dataset.i === i && !c.classList.contains('flipper'));
   if (!el) return;
   const r = el.getBoundingClientRect(), s = stage.getBoundingClientRect();
@@ -488,7 +520,11 @@ function scrollToPage(i, block = 'start', behavior = reduce.matches ? 'auto' : '
 
 function step(d) {
   const m = mode();
-  if (m === 'scroll') {
+  if (m === 'flow') {
+    const n = Math.max(0, Math.min(total() - 1, shown + d));
+    shown = n; label();
+    scrollToPage(n);
+  } else if (m === 'scroll') {
     const per = docSpread ? 2 : 1;
     const n = Math.max(0, Math.min(total() - 1, (docSpread ? pairStart(shown) : shown) + d * per));
     shown = n; label();
@@ -693,8 +729,17 @@ document.getElementById('pgNext').onclick = next;
 document.getElementById('zoomIn').onclick = () => setZoom(zoom + .1);
 document.getElementById('zoomOut').onclick = () => setZoom(zoom - .1);
 zoomLbl.onclick = () => setZoom(1);
-document.getElementById('vSingle').onclick = () => { docSpread = false; pref.set('spread', '0'); keepCaret(layout); scrollToPage(cur, 'nearest'); };
-document.getElementById('vSpread').onclick = () => { docSpread = true; pref.set('spread', '1'); keepCaret(layout); scrollToPage(cur, 'nearest'); };
+function setView(flow, spread) {
+  const at = mode() === 'flow' ? flowPage() : cur;
+  docFlow = flow; docSpread = spread;
+  pref.set('flow', flow ? '1' : '0'); pref.set('spread', spread ? '1' : '0');
+  if (!flow) cur = at;
+  keepCaret(layout);
+  requestAnimationFrame(() => scrollToPage(at, 'start', 'auto'));
+}
+document.getElementById('vFlow').onclick = () => setView(true, false);
+document.getElementById('vSingle').onclick = () => setView(false, false);
+document.getElementById('vSpread').onclick = () => setView(false, true);
 // Page size is based on the screen height without the keyboard, so pages don't shrink
 // when it opens. Only a width change needs new pages; the keyboard changes just the height.
 let resizeT, lastW = innerWidth, fullH = innerHeight;
