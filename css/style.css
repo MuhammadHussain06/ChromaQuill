@@ -74,7 +74,7 @@ button { cursor: pointer; }
 /* At least as wide as the screen and as wide as the pages, so zoomed-in pages scroll sideways
    instead of spilling off the left edge. */
 .pages {
-  --fit: calc((100svh - 56px - 44px - 150px) / 1.4142);
+  --fit: calc((var(--app-h, 100svh) - 56px - 44px - 150px) / 1.4142);
   position: relative; display: flex; flex-direction: column; align-items: center; gap: 28px;
   width: max-content; min-width: 100%; transform-origin: 0 0;
 }
@@ -543,3 +543,7 @@ body.at-home .bar, body.at-home #stage, body.at-home .drawer, body.at-home .stat
   .bar { padding-top: env(safe-area-inset-top); height: calc(56px + env(safe-area-inset-top)); }
   .status { padding-bottom: env(safe-area-inset-bottom); height: calc(44px + env(safe-area-inset-bottom)); }
 }
+
+/* Phone keyboard open: the page area runs down to the keyboard, without the status bar and player. */
+body.kbd .status, body.kbd .player, body.kbd .pill { display: none !important; }
+body.kbd #stage { bottom: 0; padding-bottom: 24px; }

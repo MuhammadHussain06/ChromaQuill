@@ -567,11 +567,21 @@ document.getElementById('zoomOut').onclick = () => setZoom(zoom - .1);
 zoomLbl.onclick = () => setZoom(1);
 document.getElementById('vSingle').onclick = () => { docSpread = false; pref.set('spread', '0'); keepCaret(layout); scrollToPage(cur, 'nearest'); };
 document.getElementById('vSpread').onclick = () => { docSpread = true; pref.set('spread', '1'); keepCaret(layout); scrollToPage(cur, 'nearest'); };
-// Only a width change needs new pages. The phone keyboard changes just the height.
-let resizeT, lastW = innerWidth;
+// Page size is based on the screen height without the keyboard, so pages don't shrink
+// when it opens. Only a width change needs new pages; the keyboard changes just the height.
+let resizeT, lastW = innerWidth, fullH = innerHeight;
+root.style.setProperty('--app-h', fullH + 'px');
 addEventListener('resize', () => {
-  if (innerWidth === lastW) return;
-  lastW = innerWidth;
-  clearTimeout(resizeT);
-  resizeT = setTimeout(() => keepCaret(layout), 120);
+  if (innerWidth !== lastW) {
+    lastW = innerWidth;
+    fullH = innerHeight;
+    root.style.setProperty('--app-h', fullH + 'px');
+    clearTimeout(resizeT);
+    resizeT = setTimeout(() => keepCaret(layout), 120);
+  } else if (innerHeight > fullH) {
+    fullH = innerHeight;
+    root.style.setProperty('--app-h', fullH + 'px');
+  }
+  document.body.classList.toggle('kbd', innerHeight < fullH * .8 && document.activeElement === editor);
 });
+editor.addEventListener('blur', () => document.body.classList.remove('kbd'));
