@@ -20,6 +20,7 @@ A vibe-writing app. Every project gets its own look and its own soundtrack, so o
 - **Optional Spotify Premium connection**, tucked away at the bottom of Music. Each user makes their own free Spotify developer app (Spotify caps shared apps at a few users), so there's a [setup guide](spotify.html) that's upfront about what does and doesn't work. With Spotify the visualizer plays an ambient animation, because its audio can't be analysed.
 - **Synonyms** for the word at the cursor, via the free [Datamuse API](https://www.datamuse.com/api/)
 - **Proofreading** of a scene or selection, via the free [LanguageTool](https://languagetool.org/) API. Suggestions only; nothing is rewritten unless you tap a fix.
+- **Installable app:** install it from Chrome or Edge (or the Install app button on the home screen) to get its own icon and a full-screen window with no address bar. It also opens offline.
 - Autosaves as you type. No accounts, no server.
 
 ### Shortcuts
@@ -75,6 +76,8 @@ js/tools.js       synonyms and proofreading
 js/spotify.js     optional Spotify Premium connection (PKCE login, playback)
 spotify.html      Spotify setup guide
 js/presets.js     defaults, swatches, fonts
+sw.js             offline support (network first, cache only when offline)
+manifest.webmanifest, icons/   installable app details
 js/db.js          IndexedDB wrapper
 ```
 

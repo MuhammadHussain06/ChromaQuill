@@ -523,3 +523,12 @@ body.at-home .bar, body.at-home #stage, body.at-home .drawer, body.at-home .stat
 .style-form .seg { margin-top: 10px; }
 .field select { font-size: 15px; }
 
+
+.home-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.ghost-btn { border: 1px solid var(--line); background: var(--soft); border-radius: 999px; padding: 11px 18px; min-height: 46px; font-weight: 600; }
+.ghost-btn:hover { background: var(--soft2); }
+/* Installed as an app: leave room for the phone's status bar and gesture area. */
+@media (display-mode: standalone) {
+  .bar { padding-top: env(safe-area-inset-top); height: calc(56px + env(safe-area-inset-top)); }
+  .status { padding-bottom: env(safe-area-inset-bottom); height: calc(44px + env(safe-area-inset-bottom)); }
+}
