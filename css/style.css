@@ -18,7 +18,8 @@ body {
 button, input, select { font: inherit; color: inherit; }
 /* Feel like an app on touch screens: no grey tap flash, no accidental text selection on controls,
    no pull-to-refresh or rubber-banding of the whole page, and a small press response on buttons. */
-html { -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }
+html {
+  -webkit-text-size-adjust: 100%; text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }
 button, .filebtn, .bar, .status, .player, .drawer h2, .drawer h3, .tile, .folder { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 button { touch-action: manipulation; transition: transform .12s ease, background-color .15s ease, opacity .15s ease; }
 button:active:not(:disabled) { transform: scale(.94); }
@@ -94,11 +95,12 @@ button { cursor: pointer; }
   container-type: inline-size;
   backdrop-filter: blur(var(--blur)); -webkit-backdrop-filter: blur(var(--blur));
   box-shadow: 0 1px 2px rgba(0, 0, 0, .18), 0 12px 28px rgba(0, 0, 0, .16), 0 30px 70px rgba(0, 0, 0, .14);
-  /* 1pt = 0.3528mm and A4 is 210mm wide, so 1pt = 0.168cqw. The floor keeps phones readable. */
-  --fs: max(calc(var(--pt) * .168cqw), calc(var(--pt) * 1.1px));
+  /* 1pt = 0.3528mm and A4 is 210mm wide, so 1pt = 0.168cqw. Everything on the page scales with its width,
+     so a page holds the same lines and words at any zoom or screen size. */
+  --fs: calc(var(--pt) * .168cqw);
   --lh: calc(var(--fs) * 1.6);
-  --mx: clamp(18px, 11.5cqw, 96px);
-  --top: clamp(24px, 9cqw, 80px);
+  --mx: 11.5cqw;
+  --top: 9cqw;
   --rule: rgba(80, 120, 190, .35); --margin: rgba(220, 70, 70, .5);
 }
 .pages.two .page { width: calc(min(var(--width), 50cqw - 28px) * var(--zoom, 1)); }
@@ -125,7 +127,7 @@ button { cursor: pointer; }
 }
 
 /* notebook: spiral pad */
-.page.notebook { --top: max(70px, 12cqw); --rule: rgba(70, 120, 200, .38); }
+.page.notebook { --top: 12cqw; --rule: rgba(70, 120, 200, .38); }
 .page.notebook .spiral {
   display: block; top: -24px; height: 62px; z-index: 2;
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='62' viewBox='0 0 28 62'%3E%3Cdefs%3E%3ClinearGradient id='m' gradientUnits='userSpaceOnUse' x1='8.9' y1='0' x2='12.1' y2='0'%3E%3Cstop offset='0' stop-color='%234f535a'/%3E%3Cstop offset='.4' stop-color='%23f7f8fa'/%3E%3Cstop offset='.7' stop-color='%23c9cdd3'/%3E%3Cstop offset='1' stop-color='%236b7078'/%3E%3C/linearGradient%3E%3ClinearGradient id='b' gradientUnits='userSpaceOnUse' x1='17.6' y1='0' x2='20.4' y2='0'%3E%3Cstop offset='0' stop-color='%233e4248'/%3E%3Cstop offset='.5' stop-color='%239ba1a8'/%3E%3Cstop offset='1' stop-color='%233e4248'/%3E%3C/linearGradient%3E%3ClinearGradient id='a' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23ffffff'/%3E%3Cstop offset='1' stop-color='%238e949c'/%3E%3C/linearGradient%3E%3CradialGradient id='h' cx='.5' cy='.35' r='.65'%3E%3Cstop offset='0' stop-color='%23000'/%3E%3Cstop offset='.75' stop-color='%23262626'/%3E%3Cstop offset='1' stop-color='%235a5a5a'/%3E%3C/radialGradient%3E%3Cfilter id='s' x='-50%' y='-50%' width='200%' height='200%'%3E%3CfeGaussianBlur stdDeviation='1.2'/%3E%3C/filter%3E%3C/defs%3E%3Cellipse cx='13' cy='47' rx='6' ry='2.6' fill='%23000' opacity='.28' filter='url(%23s)'/%3E%3Cellipse cx='11' cy='43.5' rx='4.4' ry='3.4' fill='url(%23h)'/%3E%3Cpath d='M19 24 V13' stroke='url(%23b)' stroke-width='2.8' stroke-linecap='round'/%3E%3Cpath d='M10.5 13 A4.25 4.25 0 0 1 19 13' fill='none' stroke='url(%23a)' stroke-width='3.2' stroke-linecap='round'/%3E%3Cpath d='M10.5 13 V42.5' stroke='url(%23m)' stroke-width='3.2' stroke-linecap='round'/%3E%3Cpath d='M10 15 V40' stroke='%23fff' stroke-opacity='.75' stroke-width='.7'/%3E%3C/svg%3E") 50% 0 / 28px 62px repeat-x;
@@ -157,7 +159,7 @@ button { cursor: pointer; }
 
 /* book: textured paper, deckled page stack at the outer edges */
 .page.book::before { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .25 0 0 0 0 .12 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.28'/%3E%3C/svg%3E"), var(--page); }
-.page.book { --mx: clamp(18px, 12cqw, 100px); --top: clamp(26px, 11cqw, 96px); }
+.page.book { --mx: 12cqw; --top: 11cqw; }
 .pages.spread .page.book.left { box-shadow: -2px 1px 0 #e9dcc0, -4px 2px 0 #dccfb2, -6px 3px 0 #cfc1a3, 0 20px 50px rgba(0, 0, 0, .25); }
 .pages.spread .page.book.right { box-shadow: 2px 1px 0 #e9dcc0, 4px 2px 0 #dccfb2, 6px 3px 0 #cfc1a3, 0 20px 50px rgba(0, 0, 0, .25); }
 .pages.spread.book::after {
@@ -198,25 +200,25 @@ button { cursor: pointer; }
 :is(#editor, .ghost) b { font-weight: 700; }
 :is(#editor, .ghost) h1 {
   font-family: var(--title-font, inherit); font-weight: var(--title-weight, 700); font-style: var(--title-style, normal);
-  font-size: max(calc(var(--title-pt) * .168cqw), calc(var(--title-pt) * 1.1px));
+  font-size: calc(var(--title-pt) * .168cqw);
   color: var(--title-color); -webkit-text-fill-color: var(--title-fill); text-align: var(--title-align, left);
   margin: calc(var(--lh) * var(--title-before, 0)) 0 calc(var(--lh) * var(--title-after, 0));
 }
 :is(#editor, .ghost) h2 {
   font-family: var(--h1-font, inherit); font-weight: var(--h1-weight, 700); font-style: var(--h1-style, normal);
-  font-size: max(calc(var(--h1-pt) * .168cqw), calc(var(--h1-pt) * 1.1px));
+  font-size: calc(var(--h1-pt) * .168cqw);
   color: var(--h1-color); -webkit-text-fill-color: var(--h1-fill); text-align: var(--h1-align, left);
   margin: calc(var(--lh) * var(--h1-before, 0)) 0 calc(var(--lh) * var(--h1-after, 0));
 }
 :is(#editor, .ghost) h3 {
   font-family: var(--h2-font, inherit); font-weight: var(--h2-weight, 700); font-style: var(--h2-style, normal);
-  font-size: max(calc(var(--h2-pt) * .168cqw), calc(var(--h2-pt) * 1.1px));
+  font-size: calc(var(--h2-pt) * .168cqw);
   color: var(--h2-color); -webkit-text-fill-color: var(--h2-fill); text-align: var(--h2-align, left);
   margin: calc(var(--lh) * var(--h2-before, 0)) 0 calc(var(--lh) * var(--h2-after, 0));
 }
 :is(#editor, .ghost) h4 {
   font-family: var(--h3-font, inherit); font-weight: var(--h3-weight, 700); font-style: var(--h3-style, normal);
-  font-size: max(calc(var(--h3-pt) * .168cqw), calc(var(--h3-pt) * 1.1px));
+  font-size: calc(var(--h3-pt) * .168cqw);
   color: var(--h3-color); -webkit-text-fill-color: var(--h3-fill); text-align: var(--h3-align, left);
   margin: calc(var(--lh) * var(--h3-before, 0)) 0 calc(var(--lh) * var(--h3-after, 0));
 }

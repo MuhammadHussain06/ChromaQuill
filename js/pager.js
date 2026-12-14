@@ -255,7 +255,7 @@ export function layout() {
   const sheet = page.clientWidth * 1.4142;
   const bottom = Math.min(editor.offsetTop, page.clientWidth * .1);
   const avail = sheet - editor.offsetTop - bottom;
-  pageH = Math.max(3, Math.floor(avail / lh)) * lh;
+  pageH = Math.max(3, Math.floor(avail / lh + .001)) * lh;
   const flow = mode() === 'flow';
   editor.style.height = flow ? 'auto' : pageH + 'px';
   page.style.minHeight = flow ? sheet + 'px' : '';
