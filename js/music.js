@@ -1,6 +1,7 @@
 const audio = document.getElementById('audio');
 const $ = id => document.getElementById(id);
 const el = {
+  vol: $('pVolume'), mute: $('pVol'),
   player: $('player'), pill: $('pill'), play: $('pPlay'), name: $('pName'), seek: $('pSeek'),
   time: $('pTime'), a: $('pA'), b: $('pB'), loop: $('pLoop'), ab: $('abMark'),
 };
@@ -17,6 +18,33 @@ let toast;
 // Adapter: { toggle(), next(), prev(), seek(sec), repeat(on) }
 let ext = null;
 let extState = { id: null, name: '', t: 0, d: 0, paused: true };
+
+/* volume (0–1), shared by local files and Spotify */
+const saved = (() => { try { return JSON.parse(localStorage.getItem('cp.volume')); } catch { return null; } })();
+let volume = saved?.v ?? .8;
+let muted = saved?.m ?? false;
+let gain = null;
+const level = () => muted ? 0 : volume;
+
+function applyVolume() {
+  // Once the visualizer's audio graph exists, volume is a gain after the analyser,
+  // so the visualizer still sees the full signal at low volume.
+  if (gain) { gain.gain.value = level(); audio.volume = 1; } else audio.volume = level();
+  ext?.volume?.(level());
+  el.vol.value = Math.round(volume * 100);
+  el.mute.classList.toggle('muted', muted || volume === 0);
+  el.mute.classList.toggle('low', !muted && volume > 0 && volume < .5);
+  el.mute.title = muted ? 'Unmute' : 'Mute';
+  el.mute.setAttribute('aria-label', el.mute.title);
+  try { localStorage.setItem('cp.volume', JSON.stringify({ v: volume, m: muted })); } catch { /* storage unavailable */ }
+}
+el.vol.addEventListener('input', () => { volume = el.vol.value / 100; muted = false; applyVolume(); });
+el.mute.onclick = () => { muted = !muted; if (!muted && volume === 0) volume = .5; applyVolume(); };
+addEventListener('keydown', e => {
+  const t = e.target;
+  if (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === 'm' || e.key === 'M') { muted = !muted; applyVolume(); }
+});
 
 const fmt = t => isFinite(t) ? `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}` : '0:00';
 const pos = () => ext ? extState.t : audio.currentTime;
@@ -36,6 +64,7 @@ export function setSongs(list) {
 export const current = () => ext ? (extState.id ? { id: extState.id, name: extState.name } : null) : cur;
 export const external = () => !!ext;
 export const time = pos;
+export const getVolume = level;
 
 function render() {
   const t = pos(), d = dur(), paused = ext ? extState.paused : audio.paused;
@@ -96,6 +125,7 @@ export const prev = () => step(-1);
 export function useExternal(adapter) {
   if (!audio.paused) audio.pause();
   ext = adapter;
+  ext.volume?.(level());
   extState = { id: null, name: '', t: 0, d: 0, paused: true };
   clearAB(); viz.stop();
   el.loop.classList.remove('on');
@@ -219,7 +249,9 @@ export const viz = (() => {
       const src = ac.createMediaElementSource(audio);
       an = ac.createAnalyser();
       an.fftSize = 2048; an.smoothingTimeConstant = .82;
-      src.connect(an); an.connect(ac.destination);
+      gain = ac.createGain();
+      src.connect(an); an.connect(gain); gain.connect(ac.destination);
+      applyVolume();
     }
     if (ac.state === 'suspended') ac.resume();
   }
@@ -300,3 +332,5 @@ export const viz = (() => {
     set(t, c) { type = t; color = c; stop(); start(); },
   };
 })();
+
+applyVolume();

@@ -136,7 +136,22 @@ function adapterFor(getDevice) {
       ? player.seek(Math.round(sec * 1000))
       : call(`/me/player/seek?position_ms=${Math.round(sec * 1000)}`, { method: 'PUT' }),
     repeat: on => call(`/me/player/repeat?state=${on ? 'track' : 'off'}`, { method: 'PUT' }),
+    volume: v => setVolume(v),
   };
+}
+
+// In the tab the SDK sets volume directly; remote devices get a debounced API call
+// (some, like many phones, don't allow it, and keep their own volume buttons).
+let volT, volWarned = false;
+function setVolume(v) {
+  if (mode === 'tab' && player) { player.setVolume(Math.max(0, Math.min(1, v))).catch(() => {}); return; }
+  clearTimeout(volT);
+  volT = setTimeout(() => api(`/me/player/volume?volume_percent=${Math.round(v * 100)}`, { method: 'PUT' }).catch(e => {
+    if (!volWarned && (e.reason === 'VOLUME_CONTROL_DISALLOW' || e.status === 403)) {
+      volWarned = true;
+      toast('This Spotify device controls its own volume; use its buttons instead');
+    }
+  }), 250);
 }
 
 function tick(s) {
@@ -172,7 +187,7 @@ async function startTab() {
   player = new Spotify.Player({
     name: 'ColourPencil',
     getOAuthToken: cb => accessToken().then(cb).catch(() => toast('Spotify login expired; reconnect in Music')),
-    volume: .8,
+    volume: music.getVolume(),
   });
   const ready = new Promise((resolve, reject) => {
     player.addListener('ready', ({ device_id }) => resolve(device_id));

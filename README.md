@@ -14,7 +14,7 @@ A vibe-writing app. Every project gets its own look and its own soundtrack, so o
   - Status bar with page navigation, zoom (also Ctrl + scroll) and the one/two-page view.
 - **Text panel (left):** Title, Heading 1–3 and Normal paragraph styles; bold, italic, underline, strikethrough, alignment, lists and clear formatting; solid or gradient text colour; free Google Fonts. Each paragraph style has its own settings: font, size, colour, bold, italic, alignment and spacing (in lines), plus first-line indent for Normal.
 - **Look panel (right):** light/dark theme; background from gradient and solid swatches, your own colours or your own image (separate desktop and phone images), with dim and sparkles; paper colour, opacity and blur so you can type over the background; sheet size. On wide screens both panels dock beside the page.
-- **Music from your own files:** add mp3, m4a, wav or mp4 audio to a project. Mini player with skip, ±10s, A–B section looping and song looping.
+- **Music from your own files:** add mp3, m4a, wav or mp4 audio to a project. Mini player with skip, ±10s, volume and mute, A–B section looping and song looping.
   - Visualizer: bars, wave or rings, reacting to the real audio, in a colour you pick
   - Remembers the last song and where you stopped, and keeps a history of everything you played while writing the project (its soundtrack)
 - **Optional Spotify Premium connection**, tucked away at the bottom of Music. Each user makes their own free Spotify developer app (Spotify caps shared apps at a few users), so there's a [setup guide](spotify.html) that's upfront about what does and doesn't work. With Spotify the visualizer plays an ambient animation, because its audio can't be analysed.
@@ -33,6 +33,7 @@ A vibe-writing app. Every project gets its own look and its own soundtrack, so o
 | ← → / Page Up, Page Down | Previous / next page (when you're not typing; Esc leaves the text) |
 | Ctrl + scroll, Ctrl + / − | Zoom the pages (trackpad pinch works too) |
 | Ctrl+0 | Reset zoom to 100% |
+| M | Mute / unmute music (when you're not typing) |
 | Ctrl+S | Save now |
 
 ## Privacy
