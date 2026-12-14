@@ -575,3 +575,12 @@ body.kbd #stage { bottom: 0; padding-bottom: 24px; }
   mask-image: repeating-linear-gradient(90deg, #000 0 7px, transparent 7px 12px);
 }
 .views .pg.long { height: 16px; width: 9px; border-style: solid; background: linear-gradient(currentColor 0 0) 50% 50% / 60% 1px no-repeat; }
+
+/* copy pages */
+.status .copy-btn { min-width: 30px; min-height: 30px; padding: 0; display: inline-flex; align-items: center; justify-content: center; opacity: .55; }
+.status .copy-btn:hover, .status .copy-btn.on { opacity: 1; }
+.copy-btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; stroke-linecap: round; }
+.pop .menu { display: flex; flex-direction: column; gap: 2px; min-width: 210px; }
+.pop .menu button { text-align: left; border: 0; background: transparent; border-radius: 9px; padding: 9px 10px; font-size: 14px; }
+.pop .menu button:hover { background: var(--soft2); }
+.pop .menu small { display: block; opacity: .6; font-size: 12px; margin-top: 1px; }

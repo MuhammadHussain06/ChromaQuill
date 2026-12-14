@@ -67,6 +67,78 @@ function confirmPop(question) {
   });
 }
 
+/* ---------- copying pages ---------- */
+
+let gathered = null; // pages collected with "Add page", kept until a fresh copy
+
+function clip(html) {
+  const box = document.createElement('div');
+  box.innerHTML = ed.sanitize(html);
+  return { html: box.innerHTML, text: ed.plain(box) };
+}
+
+async function writeClipboard({ html, text }) {
+  try {
+    await navigator.clipboard.write([new ClipboardItem({
+      'text/html': new Blob([html], { type: 'text/html' }),
+      'text/plain': new Blob([text], { type: 'text/plain' }),
+    })]);
+  } catch {
+    await navigator.clipboard.writeText(text);
+  }
+}
+
+function pageClip(i) {
+  const r = pager.pageRange(i);
+  if (!r) return null;
+  const box = document.createElement('div');
+  box.append(r.cloneContents());
+  const c = clip(box.innerHTML);
+  return c.text.trim() ? c : null;
+}
+
+async function copyAction(kind) {
+  closePop();
+  $('copyBtn').classList.remove('on');
+  const i = pager.current(), n = i + 1;
+  try {
+    if (kind === 'scene') {
+      await writeClipboard(clip(ed.getHTML()));
+      gathered = null;
+      return toast('Whole scene copied');
+    }
+    const c = pageClip(i);
+    if (!c) return toast(`Page ${n} is empty`);
+    if (kind === 'add' && gathered) {
+      gathered = { html: gathered.html + c.html, text: gathered.text + '\n\n' + c.text, pages: [...gathered.pages, n] };
+    } else {
+      gathered = { ...c, pages: [n] };
+    }
+    await writeClipboard(gathered);
+    const k = gathered.pages.length;
+    toast(k === 1 ? `Page ${n} copied` : `Page ${n} added · ${k} pages copied`);
+  } catch {
+    toast("Couldn't reach the clipboard");
+  }
+}
+
+$('copyBtn').onclick = e => {
+  const pop = $('pop'), btn = e.currentTarget;
+  if (!pop.hidden && btn.classList.contains('on')) { closePop(); btn.classList.remove('on'); return; }
+  const n = pager.current() + 1, k = gathered ? gathered.pages.length : 0;
+  pop.innerHTML = `<div class="menu">
+    <button data-k="page">Copy page ${n}</button>
+    <button data-k="add">Add page ${n} to copied<small>${k ? `${k} page${k === 1 ? '' : 's'} so far (${gathered.pages.join(', ')})` : 'Collect pages one at a time'}</small></button>
+    <button data-k="scene">Copy whole scene</button>
+  </div>`;
+  pop.hidden = false;
+  btn.classList.add('on');
+  const b = btn.getBoundingClientRect();
+  pop.style.left = Math.max(8, Math.min(b.left - 8, innerWidth - pop.offsetWidth - 8)) + 'px';
+  pop.style.top = (b.top - pop.offsetHeight - 8) + 'px';
+  pop.querySelectorAll('button').forEach(x => x.onclick = () => copyAction(x.dataset.k));
+};
+
 function download(name, blob) {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
@@ -116,7 +188,7 @@ addEventListener('keydown', e => {
 });
 addEventListener('pointerdown', e => {
   const pop = $('pop');
-  if (!pop.hidden && !pop.contains(e.target) && !e.target.closest('#synBtn,#proofBtn')) closePop();
+  if (!pop.hidden && !pop.contains(e.target) && !e.target.closest('#synBtn,#proofBtn,#copyBtn')) { closePop(); $('copyBtn').classList.remove('on'); }
 });
 function restorePanels() {
   if (!wide()) return;

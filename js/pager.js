@@ -534,6 +534,37 @@ function step(d) {
     if (a >= 0 && a < total()) go(a);
   } else go(cur + d);
 }
+export const current = () => shown;
+
+// First text position whose line starts at or below y (y measured in editor content).
+function posAt(y, origin) {
+  const w = document.createTreeWalker(editor, NodeFilter.SHOW_TEXT);
+  const r = document.createRange();
+  const top = k => { r.setStart(n, k); r.setEnd(n, k + 1); return r.getBoundingClientRect().top - origin; };
+  let n;
+  while ((n = w.nextNode())) {
+    if (!n.length) continue;
+    r.selectNodeContents(n);
+    if (r.getBoundingClientRect().bottom - origin <= y + 1) continue;
+    let lo = 0, hi = n.length;
+    while (lo < hi) { const m = (lo + hi) >> 1; if (top(m) >= y - 1) hi = m; else lo = m + 1; }
+    if (lo < n.length) return [n, lo];
+  }
+  return null;
+}
+
+// The text that sits on page i, as a Range.
+export function pageRange(i) {
+  const box = editor.getBoundingClientRect();
+  const origin = box.top + editor.clientTop - editor.scrollTop;
+  const a = posAt(i * pageH, origin), z = posAt((i + 1) * pageH, origin);
+  const r = document.createRange();
+  if (!a) return null;
+  r.setStart(a[0], a[1]);
+  if (z) r.setEnd(z[0], z[1]); else r.setEnd(editor, editor.childNodes.length);
+  return r;
+}
+
 export const next = () => step(1);
 export const prev = () => step(-1);
 

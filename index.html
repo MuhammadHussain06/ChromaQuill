@@ -15,7 +15,7 @@
 <script>
 // If this page is an older saved copy than the live site, fetch the new one and reload once.
 {
-  const V = '202612150118';
+  const V = '202612150123';
   fetch('version.txt', { cache: 'no-store' }).then(r => r.ok ? r.text() : V).then(live => {
     live = live.trim();
     if (live === V) return;
@@ -26,7 +26,7 @@
   }).catch(() => {});
 }
 </script>
-<link rel="stylesheet" href="css/style.css?v=202612150118">
+<link rel="stylesheet" href="css/style.css?v=202612150123">
 </head>
 <body>
 
@@ -125,7 +125,7 @@ setTimeout(() => document.getElementById('splash')?.remove(), 6000);
 </main>
 
 <footer id="status" class="status">
-  <span class="st-left"><span id="count">0 words</span><span id="saved">Saved</span></span>
+  <span class="st-left"><span id="count">0 words</span><button id="copyBtn" class="copy-btn" aria-label="Copy pages" title="Copy pages"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8.5" y="8.5" width="11" height="12" rx="2"/><path d="M15.5 8.5V5.5a2 2 0 0 0-2-2h-7a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h2"/></svg></button><span id="saved">Saved</span></span>
   <span class="pager">
     <button id="pgPrev" aria-label="Previous page" title="Previous page">‹</button>
     <span id="pgNum">Page 1 of 1</span>
@@ -358,17 +358,17 @@ setTimeout(() => document.getElementById('splash')?.remove(), 6000);
 <script type="importmap">
 {
   "imports": {
-    "./js/app.js": "./js/app.js?v=202612150118",
-    "./js/db.js": "./js/db.js?v=202612150118",
-    "./js/editor.js": "./js/editor.js?v=202612150118",
-    "./js/home.js": "./js/home.js?v=202612150118",
-    "./js/look.js": "./js/look.js?v=202612150118",
-    "./js/md.js": "./js/md.js?v=202612150118",
-    "./js/music.js": "./js/music.js?v=202612150118",
-    "./js/pager.js": "./js/pager.js?v=202612150118",
-    "./js/presets.js": "./js/presets.js?v=202612150118",
-    "./js/spotify.js": "./js/spotify.js?v=202612150118",
-    "./js/tools.js": "./js/tools.js?v=202612150118"
+    "./js/app.js": "./js/app.js?v=202612150123",
+    "./js/db.js": "./js/db.js?v=202612150123",
+    "./js/editor.js": "./js/editor.js?v=202612150123",
+    "./js/home.js": "./js/home.js?v=202612150123",
+    "./js/look.js": "./js/look.js?v=202612150123",
+    "./js/md.js": "./js/md.js?v=202612150123",
+    "./js/music.js": "./js/music.js?v=202612150123",
+    "./js/pager.js": "./js/pager.js?v=202612150123",
+    "./js/presets.js": "./js/presets.js?v=202612150123",
+    "./js/spotify.js": "./js/spotify.js?v=202612150123",
+    "./js/tools.js": "./js/tools.js?v=202612150123"
   }
 }
 </script>
@@ -383,6 +383,6 @@ setTimeout(() => document.getElementById('splash')?.remove(), 6000);
   btn.onclick = async () => { if (!ask) return; ask.prompt(); await ask.userChoice; ask = null; btn.hidden = true; };
 }
 </script>
-<script type="module" src="./js/app.js?v=202612150118"></script>
+<script type="module" src="./js/app.js?v=202612150123"></script>
 </body>
 </html>
