@@ -149,6 +149,25 @@ editor.addEventListener('paste', e => {
   else document.execCommand('insertText', false, text);
 });
 
+// Copy and cut put clean formatting and plain text on the clipboard, without the
+// page-layout spacing the editor uses internally.
+function copySelection(e) {
+  const sel = getSelection();
+  if (!sel.rangeCount || sel.isCollapsed || !editor.contains(sel.anchorNode)) return false;
+  const box = document.createElement('div');
+  box.append(sel.getRangeAt(0).cloneContents());
+  const hasBlocks = box.querySelector('p,h1,h2,h3,h4,li');
+  e.clipboardData.setData('text/html', sanitize(box.innerHTML));
+  e.clipboardData.setData('text/plain', hasBlocks ? plain(box) : box.textContent);
+  e.preventDefault();
+  return true;
+}
+editor.addEventListener('copy', copySelection);
+editor.addEventListener('cut', e => {
+  if (!copySelection(e)) return;
+  document.execCommand('delete');
+});
+
 // Never leave the editor without a paragraph to type into.
 editor.addEventListener('input', () => {
   if (!editor.firstElementChild) editor.innerHTML = '<p><br></p>';

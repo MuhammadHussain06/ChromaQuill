@@ -558,3 +558,7 @@ body.kbd .status { transform: translateY(100%); }
 body.kbd .player, body.kbd .pill { opacity: 0; pointer-events: none; transform: translate(-50%, 20px); }
 body.kbd .pill { transform: translateY(20px); }
 body.kbd #stage { bottom: 0; padding-bottom: 24px; }
+
+/* selection drawn on page copies; while dragging, copies accept the pointer so the drag can reach their text */
+::highlight(cq-selection) { background-color: color-mix(in srgb, Highlight 85%, transparent); color: HighlightText; }
+.pages.selecting .ghost { pointer-events: auto; }

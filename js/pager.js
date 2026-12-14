@@ -176,7 +176,7 @@ function refresh() {
       const c = queue.shift();
       if (c.isConnected) fill(c);
     }
-    if (queue.length) idle(step); else refreshing = false;
+    if (queue.length) idle(step); else { refreshing = false; markSelection(); }
   };
   idle(step);
 }
@@ -271,6 +271,7 @@ export function changed() {
   } else if (cur > after - 1) {
     go(after - 1);
   }
+  if (!busy && Math.abs(editor.scrollTop - cur * pageH) > 1) setTop(cur * pageH);
   clearTimeout(refreshT);
   refreshT = setTimeout(refresh, 250);
   label();
@@ -504,7 +505,71 @@ editor.addEventListener('scroll', () => {
   if (quiet || !pageH) return;
   const y = editor.scrollTop, here = cur * pageH;
   if (Math.abs(y - here) < 2) return;
-  go(y > here ? Math.ceil(y / pageH - .01) : Math.floor(y / pageH + .01));
+  // While selecting with a mouse or finger, the browser scrolls along with the drag.
+  // Hold the page still instead of turning it; the selection itself still extends.
+  if (selecting || (touchSel && !getSelection().isCollapsed)) { setTop(here); return; }
+  // Deleting or reflowing text can also nudge the scroll position; only the cursor's
+  // actual page decides whether to turn.
+  const p = caretPage();
+  if (p == null) go(y > here ? Math.ceil(y / pageH - .01) : Math.floor(y / pageH + .01));
+  else if (p !== cur) go(p);
+  else setTop(here);
+});
+
+/* ---------- selecting across pages ---------- */
+
+let selecting = false, touchSel = false;
+editor.addEventListener('pointerdown', e => {
+  touchSel = e.pointerType === 'touch';
+  if (e.button === 0) { selecting = true; box.classList.add('selecting'); }
+});
+addEventListener('pointerup', endSelect);
+addEventListener('pointercancel', endSelect);
+function endSelect() {
+  if (!selecting) return;
+  selecting = false;
+  box.classList.remove('selecting');
+  if (getSelection().isCollapsed) followCaret();
+}
+
+// Dragging a selection onto another page extends it to the matching spot in the text.
+addEventListener('pointermove', e => {
+  if (!selecting || mode() === 'single') return;
+  const hit = document.elementFromPoint(e.clientX, e.clientY);
+  const sheet = hit?.closest?.('.copy');
+  if (!sheet) return;
+  const g = sheet.querySelector('.ghost');
+  if (!g.firstChild) fill(sheet);
+  const at = caretFromPoint(g, e.clientX, e.clientY);
+  if (at) { try { getSelection().extend(at.node, at.offset); } catch { /* point outside the text */ } }
+});
+
+// The other pages are copies, so the selection is drawn on them with a highlight.
+const canHighlight = typeof Highlight === 'function' && CSS.highlights;
+let markQueued = false;
+function markSelection() {
+  markQueued = false;
+  if (!canHighlight) return;
+  const sel = getSelection();
+  if (!sel.rangeCount || sel.isCollapsed || !editor.contains(sel.anchorNode)) { CSS.highlights.delete('cq-selection'); return; }
+  const r = sel.getRangeAt(0);
+  const a = pathTo(editor, r.startContainer), b = pathTo(editor, r.endContainer);
+  if (!a || !b) return;
+  const marks = new Highlight();
+  for (const c of copies) {
+    const g = c.querySelector('.ghost');
+    const s0 = g.firstChild && nodeAt(g, a), e0 = g.firstChild && nodeAt(g, b);
+    if (!s0 || !e0) continue;
+    try {
+      const m = document.createRange();
+      m.setStart(s0, r.startOffset); m.setEnd(e0, r.endOffset);
+      marks.add(m);
+    } catch { /* copy is behind the latest edit */ }
+  }
+  CSS.highlights.set('cq-selection', marks);
+}
+document.addEventListener('selectionchange', () => {
+  if (!markQueued) { markQueued = true; requestAnimationFrame(markSelection); }
 });
 
 /* ---------- zoom and view ---------- */
