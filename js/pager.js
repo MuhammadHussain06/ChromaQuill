@@ -431,13 +431,13 @@ function go(n) {
   else styleOf() === 'notebook' ? flipUp(n) : flipSide(n);
 }
 
-function scrollToPage(i, block = 'start') {
-  const el = [...box.children].find(c => +c.dataset.i === i);
+function scrollToPage(i, block = 'start', behavior = reduce.matches ? 'auto' : 'smooth') {
+  const el = [...box.children].find(c => +c.dataset.i === i && !c.classList.contains('flipper'));
   if (!el) return;
   const r = el.getBoundingClientRect(), s = stage.getBoundingClientRect();
   if (block === 'nearest' && r.top >= s.top && r.bottom <= s.bottom) return;
   const top = block === 'nearest' && r.bottom > s.bottom ? r.bottom - s.bottom + 24 : r.top - s.top - 24;
-  stage.scrollTo({ top: stage.scrollTop + top, behavior: reduce.matches ? 'auto' : 'smooth' });
+  stage.scrollTo({ top: stage.scrollTop + top, behavior });
 }
 
 function step(d) {
@@ -465,16 +465,49 @@ editor.addEventListener('scroll', () => {
 
 /* ---------- zoom and view ---------- */
 
+// Zooming keeps the page you were looking at, lined up with the top of the screen.
 function setZoom(z) {
+  const page = mode() === 'scroll' ? shown : cur;
   zoom = Math.round(Math.max(.5, Math.min(2, z)) * 10) / 10;
   pref.set('zoom', zoom);
   keepCaret(layout);
-  scrollToPage(cur, 'nearest');
+  shown = page;
+  scrollToPage(mode() === 'spread' ? pairStart(page) : page, 'start', 'auto');
+  label();
 }
 
+// Left/Right (and Page Up/Down) turn pages whenever you're not typing; Escape leaves the text.
+addEventListener('keydown', e => {
+  if (e.key === 'Escape' && document.activeElement === editor) { editor.blur(); return; }
+  const t = e.target;
+  if (e.ctrlKey || e.metaKey || e.altKey || t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) return;
+  if (document.body.classList.contains('at-home') || document.getElementById('pop').hidden === false) return;
+  const d = { ArrowRight: 1, PageDown: 1, ArrowLeft: -1, PageUp: -1 }[e.key];
+  if (!d) return;
+  e.preventDefault();
+  d > 0 ? next() : prev();
+});
+
 let wheel = 0, wheelT = 0;
+// Ctrl+scroll (and trackpad pinch, which arrives as Ctrl+scroll) zooms the pages, not the browser.
+let pinch = 0;
+addEventListener('wheel', e => {
+  if (!e.ctrlKey || document.body.classList.contains('at-home')) return;
+  e.preventDefault();
+  pinch += e.deltaY;
+  if (Math.abs(pinch) >= 40) { setZoom(zoom + (pinch < 0 ? .1 : -.1)); pinch = 0; }
+}, { passive: false });
+
+// Ctrl + / Ctrl − / Ctrl 0 zoom the pages too.
+addEventListener('keydown', e => {
+  if (!(e.ctrlKey || e.metaKey) || e.altKey || document.body.classList.contains('at-home')) return;
+  if (e.key === '=' || e.key === '+') { e.preventDefault(); setZoom(zoom + .1); }
+  else if (e.key === '-' || e.key === '_') { e.preventDefault(); setZoom(zoom - .1); }
+  else if (e.key === '0') { e.preventDefault(); setZoom(1); }
+});
+
 stage.addEventListener('wheel', e => {
-  if (e.ctrlKey) { e.preventDefault(); setZoom(zoom + (e.deltaY < 0 ? .1 : -.1)); return; }
+  if (e.ctrlKey) return;
   if (mode() === 'scroll') return; // documents scroll normally
   e.preventDefault();
   if (busy) return;

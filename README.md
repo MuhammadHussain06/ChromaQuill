@@ -30,7 +30,9 @@ A vibe-writing app. Every project gets its own look and its own soundtrack, so o
 | Ctrl+Alt+T | Title |
 | Ctrl+Alt+1, 2, 3 | Heading 1, 2, 3 |
 | Ctrl+Alt+0 | Normal |
-| Ctrl + scroll | Zoom |
+| ← → / Page Up, Page Down | Previous / next page (when you're not typing; Esc leaves the text) |
+| Ctrl + scroll, Ctrl + / − | Zoom the pages (trackpad pinch works too) |
+| Ctrl+0 | Reset zoom to 100% |
 | Ctrl+S | Save now |
 
 ## Privacy
