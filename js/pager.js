@@ -28,7 +28,11 @@ const pref = {
   get(k, d) { try { return localStorage.getItem('cp.view.' + k) ?? d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem('cp.view.' + k, v); } catch { /* storage unavailable */ } },
 };
-let zoom = parseFloat(pref.get('zoom', '1')) || 1;
+// Phones keep their own zoom; until one is chosen it fits the text to the screen and the margins sit off the sides.
+const coarse = matchMedia('(pointer: coarse)').matches;
+const zoomKey = coarse ? 'zoomTouch' : 'zoom';
+let needFit = coarse && pref.get(zoomKey, null) == null;
+let zoom = parseFloat(pref.get(zoomKey, '1')) || 1;
 let docSpread = pref.get('spread', '0') === '1';
 // Continuous view suits touch screens, where selecting across separate sheets can't work.
 let docFlow = pref.get('flow', matchMedia('(pointer: coarse)').matches ? '1' : '0') === '1';
@@ -264,6 +268,7 @@ export function layout() {
   keepTogether();
   pad();
   drawBreaks();
+  if (needFit && page.clientWidth) { needFit = false; fitText(); }
   cur = Math.min(cur, total() - 1);
   build();
   setTop(cur * pageH);
@@ -661,11 +666,35 @@ document.addEventListener('selectionchange', () => {
 
 /* ---------- zoom and view ---------- */
 
+// When the page is wider than the screen, keep the cursor clear of the side edges.
+let sideFollow = 0;
+function followSide() {
+  cancelAnimationFrame(sideFollow);
+  sideFollow = requestAnimationFrame(() => {
+    if (document.activeElement !== editor || stage.scrollWidth <= stage.clientWidth + 1) return;
+    const sel = getSelection();
+    if (!sel.rangeCount) return;
+    const c = sel.getRangeAt(0).getClientRects()[0];
+    if (!c) return;
+    const s = stage.getBoundingClientRect(), room = Math.min(56, s.width / 6);
+    if (c.left > s.right - room) stage.scrollLeft += c.left - (s.right - room);
+    else if (c.left < s.left + room) stage.scrollLeft -= (s.left + room) - c.left;
+  });
+}
+editor.addEventListener('input', followSide);
+editor.addEventListener('keyup', followSide);
+
+function fitText() {
+  const text = editor.clientWidth - 2 * parseFloat(getComputedStyle(editor).paddingLeft);
+  const z = Math.floor(zoom * (stage.clientWidth - 16) / text * 10) / 10;
+  if (z > zoom) setZoom(z);
+}
+
 // Zooming keeps the page you were looking at, lined up with the top of the screen.
 function setZoom(z) {
   const page = mode() === 'scroll' ? shown : cur;
   zoom = Math.round(Math.max(.5, Math.min(3, z)) * 10) / 10;
-  pref.set('zoom', zoom);
+  pref.set(zoomKey, zoom);
   keepCaret(layout);
   shown = page;
   label();
