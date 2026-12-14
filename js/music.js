@@ -3,7 +3,7 @@ const $ = id => document.getElementById(id);
 const el = {
   vol: $('pVolume'), mute: $('pVol'),
   player: $('player'), pill: $('pill'), play: $('pPlay'), name: $('pName'), seek: $('pSeek'),
-  time: $('pTime'), a: $('pA'), b: $('pB'), loop: $('pLoop'), ab: $('abMark'),
+  cur: $('pCur'), dur: $('pDur'), a: $('pA'), b: $('pB'), loop: $('pLoop'), ab: $('abMark'),
 };
 
 let songs = [];
@@ -19,6 +19,12 @@ let toast;
 let ext = null;
 let extState = { id: null, name: '', t: 0, d: 0, paused: true };
 
+// Colours the played part of a slider's track.
+function fillRange(input, pct) {
+  const p = pct ?? (input.value - input.min) / (input.max - input.min) * 100;
+  input.style.setProperty('--p', p + '%');
+}
+
 /* volume (0–1), shared by local files and Spotify */
 const saved = (() => { try { return JSON.parse(localStorage.getItem('cp.volume')); } catch { return null; } })();
 let volume = saved?.v ?? .8;
@@ -32,6 +38,7 @@ function applyVolume() {
   if (gain) { gain.gain.value = level(); audio.volume = 1; } else audio.volume = level();
   ext?.volume?.(level());
   el.vol.value = Math.round(volume * 100);
+  fillRange(el.vol, muted ? 0 : null);
   el.mute.classList.toggle('muted', muted || volume === 0);
   el.mute.classList.toggle('low', !muted && volume > 0 && volume < .5);
   el.mute.title = muted ? 'Unmute' : 'Mute';
@@ -69,8 +76,10 @@ export const getVolume = level;
 function render() {
   const t = pos(), d = dur(), paused = ext ? extState.paused : audio.paused;
   if (!seeking && d) el.seek.value = t / d * 1000;
-  el.time.textContent = `${fmt(t)} / ${fmt(d)}`;
-  el.play.textContent = paused ? '▶' : '❚❚';
+  fillRange(el.seek);
+  el.cur.textContent = fmt(t);
+  el.dur.textContent = fmt(d);
+  el.play.classList.toggle('playing', !paused);
   el.play.setAttribute('aria-label', paused ? 'Play' : 'Pause');
 }
 
@@ -78,7 +87,7 @@ export function stop() {
   audio.pause(); audio.removeAttribute('src'); audio.load();
   if (url) URL.revokeObjectURL(url);
   url = null; cur = null; clearAB();
-  if (!ext) { el.name.textContent = '—'; el.play.textContent = '▶'; }
+  if (!ext) { el.name.textContent = '—'; el.play.classList.remove('playing'); el.cur.textContent = el.dur.textContent = '0:00'; el.seek.value = 0; fillRange(el.seek); }
 }
 
 export async function load(id, at = 0, autoplay = true) {
@@ -199,7 +208,7 @@ el.b.onclick = () => {
   seekTo(A);
 };
 
-el.seek.addEventListener('input', () => { seeking = true; });
+el.seek.addEventListener('input', () => { seeking = true; fillRange(el.seek); });
 el.seek.addEventListener('change', () => {
   if (dur()) seekTo(el.seek.value / 1000 * dur());
   seeking = false;

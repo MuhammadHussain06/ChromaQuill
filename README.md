@@ -55,6 +55,10 @@ python3 -m http.server 8000
 
 Or enable GitHub Pages (Settings → Pages → Deploy from branch → `main` / root).
 
+## Releasing
+
+Run `scripts/bump-version.sh` before pushing. It stamps a new version on the stylesheet and every script in `index.html`, so browsers load the update instead of mixing cached old files with new ones.
+
 ## Structure
 
 ```

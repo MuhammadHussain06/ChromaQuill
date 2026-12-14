@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@500&family=Crimson+Pro:ital,wght@0,400;0,600;1,400&family=Inter:wght@400;600&family=JetBrains+Mono&family=Lora:ital,wght@0,400;0,600;1,400&family=Merriweather:ital,wght@0,400;1,400&family=Nunito:wght@400;600&family=Patrick+Hand&family=Special+Elite&display=swap">
-<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/style.css?v=202612141842">
 </head>
 <body>
 
@@ -286,29 +286,34 @@
 </aside>
 
 <div id="player" class="player" hidden>
-  <button class="icon" id="pPrev" aria-label="Previous">⏮</button>
-  <button class="icon" id="pBack" aria-label="Back 10 seconds">−10</button>
-  <button class="icon play" id="pPlay" aria-label="Play">▶</button>
-  <button class="icon" id="pFwd" aria-label="Forward 10 seconds">+10</button>
-  <button class="icon" id="pNext" aria-label="Next">⏭</button>
-  <div class="ptrack">
-    <span id="pName" class="pname">—</span>
-    <div class="seek">
-      <input type="range" id="pSeek" min="0" max="1000" value="0" aria-label="Seek">
-      <div id="abMark" class="ab"></div>
-    </div>
-    <span id="pTime" class="ptime">0:00</span>
+  <div class="p-transport">
+    <button class="pb" id="pBack" aria-label="Back 10 seconds" title="Back 10 seconds"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4.5h4.5"/><text x="12" y="15.5">10</text></svg></button>
+    <button class="pb" id="pPrev" aria-label="Previous song" title="Previous song"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5v14"/><path d="M18 6v12l-8.5-6z" class="fill"/></svg></button>
+    <button class="pb play" id="pPlay" aria-label="Play"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-play fill" d="M9 6.5v11l9-5.5z"/><path class="i-pause" d="M9 6.5v11M15 6.5v11"/></svg></button>
+    <button class="pb" id="pNext" aria-label="Next song" title="Next song"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 5v14"/><path d="M6 6v12l8.5-6z" class="fill"/></svg></button>
+    <button class="pb" id="pFwd" aria-label="Forward 10 seconds" title="Forward 10 seconds"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 4v4.5h-4.5"/><text x="12" y="15.5">10</text></svg></button>
   </div>
-  <span class="volume">
-    <button class="icon small" id="pVol" title="Mute" aria-label="Mute">
-      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path class="w1" d="M16 9.5a3.5 3.5 0 0 1 0 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path class="w2" d="M18.5 7a7 7 0 0 1 0 10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path class="x" d="M16 9l5 6M21 9l-5 6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-    </button>
-    <input type="range" id="pVolume" min="0" max="100" value="80" aria-label="Volume" title="Volume">
-  </span>
-  <button class="icon small" id="pA" title="Set loop start (A)">A</button>
-  <button class="icon small" id="pB" title="Set loop end (B)">B</button>
-  <button class="icon small" id="pLoop" title="Loop song">⟳</button>
-  <button class="icon small" id="pMin" title="Minimise">▾</button>
+  <div class="p-track">
+    <span id="pName" class="pname">—</span>
+    <div class="p-seek">
+      <span id="pCur" class="ptime">0:00</span>
+      <div class="seek">
+        <input type="range" id="pSeek" class="range" min="0" max="1000" value="0" aria-label="Seek">
+        <div id="abMark" class="ab"></div>
+      </div>
+      <span id="pDur" class="ptime">0:00</span>
+    </div>
+  </div>
+  <div class="p-side">
+    <button class="pb txt" id="pA" title="Set loop start (A)" aria-label="Set loop start">A</button>
+    <button class="pb txt" id="pB" title="Set loop end (B)" aria-label="Set loop end">B</button>
+    <button class="pb" id="pLoop" title="Repeat song" aria-label="Repeat song"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 3l3 3-3 3"/><path d="M4 11V9a3 3 0 0 1 3-3h13"/><path d="M7 21l-3-3 3-3"/><path d="M20 13v2a3 3 0 0 1-3 3H4"/></svg></button>
+    <span class="volume">
+      <button class="pb" id="pVol" title="Mute" aria-label="Mute"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z" class="fill"/><path class="w1" d="M15.5 9.5a3.5 3.5 0 0 1 0 5"/><path class="w2" d="M18 7a7 7 0 0 1 0 10"/><path class="x" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button>
+      <input type="range" id="pVolume" class="range" min="0" max="100" value="80" aria-label="Volume" title="Volume">
+    </span>
+    <button class="pb" id="pMin" title="Hide player" aria-label="Hide player"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+  </div>
 </div>
 <button id="pill" class="pill" hidden aria-label="Show player">♪</button>
 
@@ -317,6 +322,24 @@
 <div id="scrim" class="scrim" hidden></div>
 
 <audio id="audio" preload="metadata"></audio>
-<script type="module" src="js/app.js"></script>
+<!-- Version stamp so browsers fetch fresh files after each update. Bump it when releasing. -->
+<script type="importmap">
+{
+  "imports": {
+    "./js/app.js": "./js/app.js?v=202612141842",
+    "./js/db.js": "./js/db.js?v=202612141842",
+    "./js/editor.js": "./js/editor.js?v=202612141842",
+    "./js/home.js": "./js/home.js?v=202612141842",
+    "./js/look.js": "./js/look.js?v=202612141842",
+    "./js/md.js": "./js/md.js?v=202612141842",
+    "./js/music.js": "./js/music.js?v=202612141842",
+    "./js/pager.js": "./js/pager.js?v=202612141842",
+    "./js/presets.js": "./js/presets.js?v=202612141842",
+    "./js/spotify.js": "./js/spotify.js?v=202612141842",
+    "./js/tools.js": "./js/tools.js?v=202612141842"
+  }
+}
+</script>
+<script type="module" src="./js/app.js?v=202612141842"></script>
 </body>
 </html>
