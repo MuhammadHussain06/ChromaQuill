@@ -15,7 +15,7 @@
 <script>
 // If this page is an older saved copy than the live site, fetch the new one and reload once.
 {
-  const V = '202612150128';
+  const V = '202612150131';
   fetch('version.txt', { cache: 'no-store' }).then(r => r.ok ? r.text() : V).then(live => {
     live = live.trim();
     if (live === V) return;
@@ -26,7 +26,7 @@
   }).catch(() => {});
 }
 </script>
-<link rel="stylesheet" href="css/style.css?v=202612150128">
+<link rel="stylesheet" href="css/style.css?v=202612150131">
 </head>
 <body>
 
@@ -358,17 +358,17 @@ setTimeout(() => document.getElementById('splash')?.remove(), 6000);
 <script type="importmap">
 {
   "imports": {
-    "./js/app.js": "./js/app.js?v=202612150128",
-    "./js/db.js": "./js/db.js?v=202612150128",
-    "./js/editor.js": "./js/editor.js?v=202612150128",
-    "./js/home.js": "./js/home.js?v=202612150128",
-    "./js/look.js": "./js/look.js?v=202612150128",
-    "./js/md.js": "./js/md.js?v=202612150128",
-    "./js/music.js": "./js/music.js?v=202612150128",
-    "./js/pager.js": "./js/pager.js?v=202612150128",
-    "./js/presets.js": "./js/presets.js?v=202612150128",
-    "./js/spotify.js": "./js/spotify.js?v=202612150128",
-    "./js/tools.js": "./js/tools.js?v=202612150128"
+    "./js/app.js": "./js/app.js?v=202612150131",
+    "./js/db.js": "./js/db.js?v=202612150131",
+    "./js/editor.js": "./js/editor.js?v=202612150131",
+    "./js/home.js": "./js/home.js?v=202612150131",
+    "./js/look.js": "./js/look.js?v=202612150131",
+    "./js/md.js": "./js/md.js?v=202612150131",
+    "./js/music.js": "./js/music.js?v=202612150131",
+    "./js/pager.js": "./js/pager.js?v=202612150131",
+    "./js/presets.js": "./js/presets.js?v=202612150131",
+    "./js/spotify.js": "./js/spotify.js?v=202612150131",
+    "./js/tools.js": "./js/tools.js?v=202612150131"
   }
 }
 </script>
@@ -383,6 +383,6 @@ setTimeout(() => document.getElementById('splash')?.remove(), 6000);
   btn.onclick = async () => { if (!ask) return; ask.prompt(); await ask.userChoice; ask = null; btn.hidden = true; };
 }
 </script>
-<script type="module" src="./js/app.js?v=202612150128"></script>
+<script type="module" src="./js/app.js?v=202612150131"></script>
 </body>
 </html>
