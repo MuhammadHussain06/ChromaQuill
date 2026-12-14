@@ -42,6 +42,9 @@ button { cursor: pointer; }
 #sceneTitle:focus { border-bottom-color: var(--accent); outline: none; }
 .tools { display: flex; gap: 4px; }
 .tools .ic { display: none; }
+.ic { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.ic .fill { fill: currentColor; stroke: none; }
+#menuBtn { display: grid; place-items: center; }
 .tools button, .drawer button, .filebtn {
   background: var(--soft); border: 1px solid var(--line);
   border-radius: 10px; padding: 8px 12px; min-height: 40px;
@@ -54,17 +57,21 @@ button { cursor: pointer; }
 #stage {
   position: fixed; top: 56px; bottom: 44px; left: var(--dock-l, 0px); right: var(--dock-r, 0px); z-index: 5;
   overflow: auto; padding: 32px 16px 110px; container-type: inline-size;
+  overflow-anchor: none; touch-action: pan-x pan-y;
   transition: left .25s ease, right .25s ease;
 }
+/* At least as wide as the screen and as wide as the pages, so zoomed-in pages scroll sideways
+   instead of spilling off the left edge. */
 .pages {
-  --fit: calc((100dvh - 56px - 44px - 150px) / 1.4142);
-  position: relative; display: flex; flex-direction: column; align-items: center; gap: 28px; margin: 0 auto;
+  --fit: calc((100svh - 56px - 44px - 150px) / 1.4142);
+  position: relative; display: flex; flex-direction: column; align-items: center; gap: 28px;
+  width: max-content; min-width: 100%; transform-origin: 0 0;
 }
 .pages.two { display: grid; grid-template-columns: repeat(2, max-content); justify-content: center; gap: 28px 24px; }
-.pages.spread { flex-direction: row; justify-content: center; gap: 0; perspective: 2800px; width: max-content; max-width: 100%; }
+.pages.spread { flex-direction: row; justify-content: center; gap: 0; perspective: 2800px; }
 .page {
   position: relative; aspect-ratio: 1 / 1.4142; flex: none; min-height: 0; overflow: clip; overflow-clip-margin: 40px;
-  width: min(calc(var(--width) * var(--zoom, 1)), calc(100cqw - 32px));
+  width: calc(min(var(--width), 100cqw - 32px) * var(--zoom, 1));
   display: flex; flex-direction: column; border-radius: 3px;
   container-type: inline-size;
   backdrop-filter: blur(var(--blur)); -webkit-backdrop-filter: blur(var(--blur));
@@ -76,9 +83,9 @@ button { cursor: pointer; }
   --top: clamp(24px, 9cqw, 80px);
   --rule: rgba(80, 120, 190, .35); --margin: rgba(220, 70, 70, .5);
 }
-.pages.two .page { width: min(calc(var(--width) * var(--zoom, 1)), calc(50cqw - 28px)); }
-.pages.single .page { width: min(calc(min(var(--width), var(--fit)) * var(--zoom, 1)), calc(100cqw - 32px)); }
-.pages.spread .page { width: min(calc(min(var(--width), var(--fit)) * var(--zoom, 1)), calc(50cqw - 16px)); }
+.pages.two .page { width: calc(min(var(--width), 50cqw - 28px) * var(--zoom, 1)); }
+.pages.single .page { width: calc(min(var(--width), var(--fit), 100cqw - 32px) * var(--zoom, 1)); }
+.pages.spread .page { width: calc(min(var(--width), var(--fit), 50cqw - 16px) * var(--zoom, 1)); }
 .page::before {
   content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit;
   background: var(--page); opacity: var(--page-a);
@@ -347,9 +354,12 @@ select option { color: #111; }
   box-shadow: 0 8px 30px rgba(0, 0, 0, .35);
 }
 @media (max-width: 640px) {
-  .tools button { padding: 6px 0; min-width: 40px; font-size: 17px; }
+  .bar { gap: 2px; padding: 0 4px; }
+  .tools { gap: 0; }
+  .tools button { display: grid; place-items: center; width: 44px; height: 44px; min-width: 0; padding: 0; border: 0; background: transparent; }
   .tools .lbl { display: none; }
-  .tools .ic { display: inline; }
+  .tools .ic { display: block; width: 24px; height: 24px; }
+  #homeBtn, #menuBtn { width: 44px; height: 44px; }
   .proj { display: none; }
 }
 

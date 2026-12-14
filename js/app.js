@@ -729,7 +729,8 @@ async function start() {
 let spotifyReturn = false;
 
 document.fonts?.ready.then(() => project && grow());
-addEventListener('resize', () => syncPanels());
+let panelW = innerWidth;
+addEventListener('resize', () => { if (innerWidth !== panelW) { panelW = innerWidth; syncPanels(); } });
 
 start().catch(err => {
   console.error(err);

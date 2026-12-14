@@ -128,18 +128,24 @@ function sideOf(i) {
   if (mode() === 'spread') page.classList.add(i % 2 ? 'right' : 'left');
 }
 
+// Sheets are ordered on screen with CSS order, never by moving the editor in the DOM:
+// moving a focused element blurs it, which closes the keyboard on phones.
+function place(el, i) { el.style.order = i; el.dataset.i = i; }
+
 function build() {
   clearCopies();
   const m = mode();
-  page.dataset.i = cur;
+  if (page.parentNode !== box) box.append(page);
+  place(page, cur);
   page.querySelector('.pnum').textContent = cur + 1;
   sideOf(cur);
-  if (m === 'single') { box.append(page); return; }
+  if (m === 'single') return;
   const from = m === 'spread' ? pairStart(cur) : 0;
   const to = m === 'spread' ? from + 2 : total();
   for (let i = from; i < to; i++) {
-    if (i === cur) { box.append(page); continue; }
+    if (i === cur) continue;
     const c = makeSheet(i);
+    place(c, i);
     copies.push(c);
     box.append(c); // scrollTop only sticks once the copy is in the page
     if (m === 'spread') { c.classList.add(i % 2 ? 'right' : 'left'); fill(c, i); } else io.observe(c);
@@ -250,25 +256,20 @@ function keepCaret(fn) {
   sel.removeAllRanges(); sel.addRange(r);
 }
 
-// Swaps the editor with the copy of page i (both are on screen).
+// Swaps the editor with the copy of page i (both are on screen) by swapping their order.
 function activate(i, caret) {
   if (i === cur) { if (caret) placeCaret(caret); return; }
   const target = copies.find(c => +c.dataset.i === i);
   if (!target) return;
   const from = cur;
-  keepCaret(() => {
-    const ph = document.createComment('');
-    target.replaceWith(ph);
-    page.replaceWith(target);
-    ph.replaceWith(page);
-    target.classList.remove('left', 'right');
-    if (mode() === 'spread') target.classList.add(from % 2 ? 'right' : 'left');
-    cur = i;
-    page.dataset.i = i;
-    sideOf(i);
-    fill(target, from);
-    setTop(cur * pageH);
-  });
+  place(target, from);
+  target.classList.remove('left', 'right');
+  if (mode() === 'spread') target.classList.add(from % 2 ? 'right' : 'left');
+  cur = i;
+  place(page, i);
+  sideOf(i);
+  fill(target, from);
+  setTop(cur * pageH);
   if (caret) placeCaret(caret);
   if (mode() !== 'scroll') shown = cur;
   label();
@@ -325,7 +326,7 @@ function sheetAt(i, rectOf) {
 // Notebook: the sheet lifts and flips up over the spiral.
 function flipUp(n) {
   const forward = n > cur;
-  const show = () => { cur = n; shown = n; page.dataset.i = n; setTop(cur * pageH); label(); };
+  const show = () => { cur = n; shown = n; place(page, n); setTop(cur * pageH); label(); };
   if (reduce.matches) { show(); return; }
   busy = true;
   const ov = sheetAt(forward ? cur : n, page);
@@ -340,7 +341,7 @@ function flipUp(n) {
 // One page on narrow screens: turns sideways.
 function flipSide(n) {
   const forward = n > cur;
-  const show = () => { cur = n; shown = n; page.dataset.i = n; setTop(cur * pageH); label(); };
+  const show = () => { cur = n; shown = n; place(page, n); setTop(cur * pageH); label(); };
   if (reduce.matches) { show(); return; }
   busy = true;
   const ov = sheetAt(forward ? cur : n, page);
@@ -468,12 +469,16 @@ editor.addEventListener('scroll', () => {
 // Zooming keeps the page you were looking at, lined up with the top of the screen.
 function setZoom(z) {
   const page = mode() === 'scroll' ? shown : cur;
-  zoom = Math.round(Math.max(.5, Math.min(2, z)) * 10) / 10;
+  zoom = Math.round(Math.max(.5, Math.min(3, z)) * 10) / 10;
   pref.set('zoom', zoom);
   keepCaret(layout);
   shown = page;
-  scrollToPage(mode() === 'spread' ? pairStart(page) : page, 'start', 'auto');
   label();
+  // After the new layout settles: page top at the top of the screen, centred sideways.
+  requestAnimationFrame(() => {
+    scrollToPage(mode() === 'spread' ? pairStart(page) : page, 'start', 'auto');
+    stage.scrollLeft = Math.max(0, (stage.scrollWidth - stage.clientWidth) / 2);
+  });
 }
 
 // Left/Right (and Page Up/Down) turn pages whenever you're not typing; Escape leaves the text.
@@ -490,12 +495,12 @@ addEventListener('keydown', e => {
 
 let wheel = 0, wheelT = 0;
 // Ctrl+scroll (and trackpad pinch, which arrives as Ctrl+scroll) zooms the pages, not the browser.
-let pinch = 0;
+let wheelZoom = 0;
 addEventListener('wheel', e => {
   if (!e.ctrlKey || document.body.classList.contains('at-home')) return;
   e.preventDefault();
-  pinch += e.deltaY;
-  if (Math.abs(pinch) >= 40) { setZoom(zoom + (pinch < 0 ? .1 : -.1)); pinch = 0; }
+  wheelZoom += e.deltaY;
+  if (Math.abs(wheelZoom) >= 40) { setZoom(zoom + (wheelZoom < 0 ? .1 : -.1)); wheelZoom = 0; }
 }, { passive: false });
 
 // Ctrl + / Ctrl − / Ctrl 0 zoom the pages too.
@@ -516,9 +521,37 @@ stage.addEventListener('wheel', e => {
   if (Math.abs(wheel) > 80) { wheel > 0 ? next() : prev(); wheel = 0; }
 }, { passive: false });
 
+// Pinch to zoom the pages: the pages are scaled live while pinching, then laid out at the new zoom.
+let pinch = null;
+const gap = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+stage.addEventListener('touchstart', e => {
+  if (e.touches.length !== 2) return;
+  const r = box.getBoundingClientRect();
+  const mx = (e.touches[0].clientX + e.touches[1].clientX) / 2, my = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+  pinch = { d: gap(e.touches), z: zoom, scale: 1 };
+  box.style.transformOrigin = `${mx - r.left}px ${my - r.top}px`;
+  touch = null;
+}, { passive: true });
+stage.addEventListener('touchmove', e => {
+  if (!pinch || e.touches.length !== 2) return;
+  e.preventDefault();
+  const z = Math.max(.5, Math.min(3, pinch.z * gap(e.touches) / pinch.d));
+  pinch.scale = z / pinch.z;
+  box.style.transform = `scale(${pinch.scale})`;
+  zoomLbl.textContent = Math.round(z * 100) + '%';
+}, { passive: false });
+stage.addEventListener('touchend', e => {
+  if (!pinch || e.touches.length > 1) return;
+  const z = pinch.z * pinch.scale;
+  pinch = null;
+  box.style.transform = '';
+  box.style.transformOrigin = '';
+  setZoom(z);
+}, { passive: true });
+
 // Swipe to turn pages in the book styles.
 let touch = null;
-stage.addEventListener('touchstart', e => { touch = mode() === 'scroll' ? null : [e.touches[0].clientX, e.touches[0].clientY]; }, { passive: true });
+stage.addEventListener('touchstart', e => { touch = mode() === 'scroll' || e.touches.length !== 1 ? null : [e.touches[0].clientX, e.touches[0].clientY]; }, { passive: true });
 stage.addEventListener('touchend', e => {
   if (!touch) return;
   const dx = touch[0] - e.changedTouches[0].clientX, dy = touch[1] - e.changedTouches[0].clientY;
@@ -534,5 +567,11 @@ document.getElementById('zoomOut').onclick = () => setZoom(zoom - .1);
 zoomLbl.onclick = () => setZoom(1);
 document.getElementById('vSingle').onclick = () => { docSpread = false; pref.set('spread', '0'); keepCaret(layout); scrollToPage(cur, 'nearest'); };
 document.getElementById('vSpread').onclick = () => { docSpread = true; pref.set('spread', '1'); keepCaret(layout); scrollToPage(cur, 'nearest'); };
-let resizeT;
-addEventListener('resize', () => { clearTimeout(resizeT); resizeT = setTimeout(() => keepCaret(layout), 120); });
+// Only a width change needs new pages. The phone keyboard changes just the height.
+let resizeT, lastW = innerWidth;
+addEventListener('resize', () => {
+  if (innerWidth === lastW) return;
+  lastW = innerWidth;
+  clearTimeout(resizeT);
+  resizeT = setTimeout(() => keepCaret(layout), 120);
+});
