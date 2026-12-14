@@ -350,6 +350,7 @@ function caretFromPoint(ghost, x, y) {
 box.addEventListener('pointerdown', e => {
   const sheet = e.target.closest('.copy');
   if (!sheet || e.button > 0 || busy) return;
+  if (e.pointerType === 'touch' && !getSelection().isCollapsed && editor.contains(getSelection().anchorNode)) return;
   const i = +sheet.dataset.i;
   if (i >= total()) return;
   e.preventDefault();
@@ -507,7 +508,10 @@ editor.addEventListener('scroll', () => {
   if (Math.abs(y - here) < 2) return;
   // While selecting with a mouse or finger, the browser scrolls along with the drag.
   // Hold the page still instead of turning it; the selection itself still extends.
-  if (selecting || (touchSel && !getSelection().isCollapsed)) { setTop(here); return; }
+  if (selecting) { setTop(here); return; }
+  // Phone selection handles drag the text along; let the page scroll freely until the
+  // selection ends, then settle() lines it back up.
+  if (touchSel && !getSelection().isCollapsed) return;
   // Deleting or reflowing text can also nudge the scroll position; only the cursor's
   // actual page decides whether to turn.
   const p = caretPage();
@@ -529,8 +533,24 @@ function endSelect() {
   if (!selecting) return;
   selecting = false;
   box.classList.remove('selecting');
-  if (getSelection().isCollapsed) followCaret();
+  if (getSelection().isCollapsed) settle();
 }
+
+// Puts the page back on whole-page alignment, on the page holding the cursor.
+function settle() {
+  if (busy || !pageH) return;
+  const p = caretPage();
+  if (p != null && p !== cur) go(p);
+  else if (Math.abs(editor.scrollTop - cur * pageH) > 1) setTop(cur * pageH);
+}
+let wasSelected = false;
+document.addEventListener('selectionchange', () => {
+  const sel = getSelection();
+  const inside = sel.rangeCount && editor.contains(sel.anchorNode);
+  const selected = inside && !sel.isCollapsed;
+  if (wasSelected && !selected && touchSel) requestAnimationFrame(settle);
+  wasSelected = !!selected;
+});
 
 // Dragging a selection onto another page extends it to the matching spot in the text.
 addEventListener('pointermove', e => {
