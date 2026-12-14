@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ColourPencil</title>
+<meta name="description" content="A vibe-writing app: per-project themes, backgrounds, page styles and your own music, with a visualizer, synonyms and proofreading.">
+<meta name="theme-color" content="#1b1430">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@500&family=Crimson+Pro:ital,wght@0,400;0,600;1,400&family=Inter:wght@400;600&family=JetBrains+Mono&family=Lora:ital,wght@0,400;0,600;1,400&family=Merriweather:ital,wght@0,400;1,400&family=Nunito:wght@400;600&family=Patrick+Hand&family=Special+Elite&display=swap">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<div id="bg" aria-hidden="true"></div>
+<canvas id="sparkles" aria-hidden="true"></canvas>
+<canvas id="viz" aria-hidden="true"></canvas>
+
+<header class="bar">
+  <button class="icon" id="menuBtn" aria-label="Projects and scenes" title="Projects and scenes">☰</button>
+  <div class="crumbs">
+    <span id="projName" class="proj">ColourPencil</span>
+    <input id="sceneTitle" aria-label="Scene title" placeholder="Untitled scene">
+  </div>
+  <nav class="tools">
+    <button id="synBtn" title="Synonyms for the word at the cursor" aria-label="Synonyms"><span class="ic" aria-hidden="true">≈</span><span class="lbl">Synonyms</span></button>
+    <button id="proofBtn" title="Check spelling and grammar" aria-label="Proofread"><span class="ic" aria-hidden="true">✓</span><span class="lbl">Proofread</span></button>
+    <button id="lookBtn" title="Theme, background and page" aria-label="Look"><span class="ic" aria-hidden="true">◐</span><span class="lbl">Look</span></button>
+    <button id="musicBtn" title="Music" aria-label="Music"><span class="ic" aria-hidden="true">♪</span><span class="lbl">Music</span></button>
+  </nav>
+</header>
+
+<aside id="side" class="drawer left" aria-label="Projects">
+  <div class="drawer-head">
+    <h2>Projects</h2>
+    <button class="icon" data-close="side" aria-label="Close">✕</button>
+  </div>
+  <ul id="projList" class="list"></ul>
+  <button id="newProj" class="wide">+ New project</button>
+  <h2 class="sub">Scenes</h2>
+  <ul id="sceneList" class="list"></ul>
+  <button id="newScene" class="wide">+ New scene</button>
+  <div class="side-foot">
+    <button id="exportScene">Export scene .md</button>
+    <button id="exportProj">Export project</button>
+    <label class="filebtn">Import .md<input type="file" id="importMd" accept=".md,.markdown,.txt" multiple hidden></label>
+  </div>
+</aside>
+
+<main id="stage">
+  <section id="page" class="page">
+    <div class="lines" aria-hidden="true"></div>
+    <div class="spiral" aria-hidden="true"></div>
+    <textarea id="editor" spellcheck="true" placeholder="Start writing…" aria-label="Scene text"></textarea>
+    <footer class="page-foot">
+      <span id="count">0 words</span>
+      <span id="nowSong" class="now"></span>
+      <span id="saved">Saved</span>
+    </footer>
+  </section>
+</main>
+
+<aside id="look" class="drawer right" aria-label="Look">
+  <div class="drawer-head">
+    <h2>Look</h2>
+    <button class="icon" data-close="look" aria-label="Close">✕</button>
+  </div>
+
+  <h3>Theme</h3>
+  <div class="seg" id="theme">
+    <button data-v="light">Light</button>
+    <button data-v="dark">Dark</button>
+  </div>
+
+  <h3>Background</h3>
+  <div id="bgSwatches" class="swatches"></div>
+  <div class="seg" id="bgType">
+    <button data-v="solid">Solid</button>
+    <button data-v="gradient">Gradient</button>
+    <button data-v="image">Image</button>
+  </div>
+  <div class="row" data-show="solid gradient">
+    <label>Colour 1 <input type="color" id="c1"></label>
+    <label data-show="gradient">Colour 2 <input type="color" id="c2"></label>
+    <label data-show="gradient">Colour 3 <input type="color" id="c3"></label>
+  </div>
+  <label class="slider" data-show="gradient">Angle <input type="range" id="angle" min="0" max="360"><output></output></label>
+  <label class="toggle" data-show="gradient"><input type="checkbox" id="use3"> Use 3 colours</label>
+  <div class="row" data-show="image">
+    <label class="filebtn">Desktop image<input type="file" id="imgDesk" accept="image/png,image/jpeg,image/webp" hidden></label>
+    <label class="filebtn">Phone image<input type="file" id="imgPhone" accept="image/png,image/jpeg,image/webp" hidden></label>
+  </div>
+  <p class="hint" data-show="image">The phone image is used on narrow screens; if only one is set, it's used everywhere.</p>
+  <label class="slider" data-show="image">Dim <input type="range" id="dim" min="0" max="80"><output></output></label>
+  <label class="toggle"><input type="checkbox" id="sparkle"> Sparkles</label>
+
+  <h3>Page</h3>
+  <div class="seg" id="pageStyle">
+    <button data-v="document">Document</button>
+    <button data-v="lined">Lined</button>
+    <button data-v="notebook">Notebook</button>
+  </div>
+  <div class="row"><label>Paper colour <input type="color" id="pageColor"></label></div>
+  <label class="slider">Opacity <input type="range" id="opacity" min="0" max="100"><output></output></label>
+  <label class="slider">Blur <input type="range" id="blur" min="0" max="24"><output></output></label>
+
+  <h3>Text colour</h3>
+  <div class="seg" id="textMode">
+    <button data-v="solid">Solid</button>
+    <button data-v="gradient">Gradient</button>
+  </div>
+  <div id="textSwatches" class="swatches"></div>
+  <div class="row">
+    <label data-tshow="solid">Colour <input type="color" id="textColor"></label>
+    <label data-tshow="gradient">From <input type="color" id="t1"></label>
+    <label data-tshow="gradient">To <input type="color" id="t2"></label>
+  </div>
+  <label class="slider" data-tshow="gradient">Angle <input type="range" id="tAngle" min="0" max="360"><output></output></label>
+
+  <h3>Font</h3>
+  <select id="font" aria-label="Font"></select>
+  <label class="slider">Size <input type="range" id="fontSize" min="14" max="30"><output></output></label>
+  <label class="slider">Width <input type="range" id="width" min="480" max="1100" step="20"><output></output></label>
+</aside>
+
+<aside id="music" class="drawer right" aria-label="Music">
+  <div class="drawer-head">
+    <h2>Music</h2>
+    <button class="icon" data-close="music" aria-label="Close">✕</button>
+  </div>
+  <label class="filebtn wide">+ Add songs<input type="file" id="addSongs" accept="audio/*,video/mp4" multiple hidden></label>
+  <p class="hint">Songs stay on this device. They're saved with this project.</p>
+  <ul id="songList" class="list songs"></ul>
+
+  <h3>Visualizer</h3>
+  <div class="seg" id="vizType">
+    <button data-v="off">Off</button>
+    <button data-v="bars">Bars</button>
+    <button data-v="wave">Wave</button>
+    <button data-v="rings">Rings</button>
+  </div>
+  <div class="row"><label>Colour <input type="color" id="vizColor"></label></div>
+
+  <h3>Played while writing this project</h3>
+  <ol id="history" class="history"></ol>
+</aside>
+
+<div id="player" class="player" hidden>
+  <button class="icon" id="pPrev" aria-label="Previous">⏮</button>
+  <button class="icon" id="pBack" aria-label="Back 10 seconds">−10</button>
+  <button class="icon play" id="pPlay" aria-label="Play">▶</button>
+  <button class="icon" id="pFwd" aria-label="Forward 10 seconds">+10</button>
+  <button class="icon" id="pNext" aria-label="Next">⏭</button>
+  <div class="ptrack">
+    <span id="pName" class="pname">—</span>
+    <div class="seek">
+      <input type="range" id="pSeek" min="0" max="1000" value="0" aria-label="Seek">
+      <div id="abMark" class="ab"></div>
+    </div>
+    <span id="pTime" class="ptime">0:00</span>
+  </div>
+  <button class="icon small" id="pA" title="Set loop start (A)">A</button>
+  <button class="icon small" id="pB" title="Set loop end (B)">B</button>
+  <button class="icon small" id="pLoop" title="Loop song">⟳</button>
+  <button class="icon small" id="pMin" title="Minimise">▾</button>
+</div>
+<button id="pill" class="pill" hidden aria-label="Show player">♪</button>
+
+<div id="pop" class="pop" hidden></div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<div id="scrim" class="scrim" hidden></div>
+
+<audio id="audio" preload="metadata"></audio>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
