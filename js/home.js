@@ -137,6 +137,19 @@ $('goal').addEventListener('change', e => {
   e.target.dispatchEvent(new CustomEvent('goalchange', { bubbles: true }));
 });
 
-export function show() { $('home').hidden = false; document.body.classList.add('at-home'); }
-export function hide() { $('home').hidden = true; document.body.classList.remove('at-home'); }
+// Home fades in and out instead of swapping instantly.
+const fade = matchMedia('(prefers-reduced-motion: reduce)');
+export function show() {
+  const h = $('home');
+  h.hidden = false;
+  document.body.classList.add('at-home');
+  if (!fade.matches) h.animate([{ opacity: 0, transform: 'scale(.985)' }, { opacity: 1, transform: 'none' }], { duration: 240, easing: 'ease-out' });
+}
+export function hide() {
+  const h = $('home');
+  if (h.hidden) return;
+  document.body.classList.remove('at-home');
+  if (fade.matches) { h.hidden = true; return; }
+  h.animate([{ opacity: 1 }, { opacity: 0, transform: 'scale(1.01)' }], { duration: 200, easing: 'ease-in' }).onfinish = () => { h.hidden = true; };
+}
 export const visible = () => !$('home').hidden;

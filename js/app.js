@@ -311,9 +311,19 @@ function updateCount() {
   editor.classList.toggle('empty', ed.isEmpty());
 }
 
+// Word count and toolbar state are batched so each keystroke only does what's needed to paint.
+const countSoon = debounce(updateCount, 200);
+let formatQueued = false;
+function formatSoon() {
+  if (formatQueued) return;
+  formatQueued = true;
+  requestAnimationFrame(() => { formatQueued = false; syncFormat(); });
+}
+
 editor.addEventListener('input', () => {
   $('saved').textContent = 'Saving…';
-  pager.changed(); updateCount(); saveScene(); syncFormat();
+  editor.classList.toggle('empty', ed.isEmpty());
+  pager.changed(); countSoon(); saveScene(); formatSoon();
 });
 $('sceneTitle').addEventListener('input', () => { saveScene(); });
 $('sceneTitle').addEventListener('change', () => { saveScene.flush(); renderScenes(); });
@@ -645,7 +655,7 @@ function syncFormat() {
   });
 }
 document.addEventListener('selectionchange', () => {
-  if (editor.contains(getSelection().anchorNode)) syncFormat();
+  if (editor.contains(getSelection().anchorNode)) formatSoon();
 });
 
 let editing = 'h1';

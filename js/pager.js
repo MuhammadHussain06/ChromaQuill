@@ -96,6 +96,13 @@ function makeSheet(i, cls = 'copy') {
   return el;
 }
 
+// Copies hold the whole scene scrolled to their page. The scene is serialised once per edit
+// (not once per copy), and a copy is only rewritten when it's behind the latest edit.
+let edits = 0, snap = null, snapAt = -1;
+function snapshot() {
+  if (snapAt !== edits) { snap = editor.innerHTML; snapAt = edits; }
+  return snap;
+}
 function fill(el, i = +el.dataset.i) {
   el.dataset.i = i;
   const g = el.querySelector('.ghost');
@@ -104,17 +111,18 @@ function fill(el, i = +el.dataset.i) {
   g.style.height = pageH + 'px';
   g.style.paddingBottom = editor.style.paddingBottom;
   if (i < total()) {
-    if (g.innerHTML !== editor.innerHTML) g.innerHTML = editor.innerHTML;
+    if (g._v !== edits || !g.firstChild) { g.innerHTML = snapshot(); g._v = edits; }
     g.scrollTop = i * pageH;
-  } else g.innerHTML = '';
+  } else { g.innerHTML = ''; g._v = -1; }
   el.querySelector('.pnum').textContent = i + 1;
 }
 
 // In document view only pages near the screen hold content, so long scenes stay fast.
 const io = new IntersectionObserver(entries => {
   for (const e of entries) {
+    e.target._near = e.isIntersecting;
     if (e.isIntersecting) fill(e.target);
-    else e.target.querySelector('.ghost').innerHTML = '';
+    else { const g = e.target.querySelector('.ghost'); g.innerHTML = ''; g._v = -1; }
   }
 }, { root: stage, rootMargin: '800px 0px' });
 
@@ -152,8 +160,41 @@ function build() {
   }
 }
 
+// Brings copies up to date one at a time in idle moments, nearest-to-screen first,
+// so a long scene never freezes typing.
+const idle = window.requestIdleCallback || (fn => setTimeout(() => fn({ timeRemaining: () => 8 }), 30));
+let refreshing = false;
 function refresh() {
-  for (const c of copies) if (mode() === 'spread' || c.querySelector('.ghost').innerHTML) fill(c);
+  if (refreshing) return;
+  refreshing = true;
+  const mid = stage.getBoundingClientRect().top + stage.clientHeight / 2;
+  const queue = copies
+    .filter(c => mode() === 'spread' || c._near)
+    .sort((a, b) => Math.abs(a.getBoundingClientRect().top - mid) - Math.abs(b.getBoundingClientRect().top - mid));
+  const step = deadline => {
+    while (queue.length && deadline.timeRemaining() > 4) {
+      const c = queue.shift();
+      if (c.isConnected) fill(c);
+    }
+    if (queue.length) idle(step); else refreshing = false;
+  };
+  idle(step);
+}
+
+// Adds or removes copies at the end when the page count changes, instead of rebuilding them all.
+function resizeCopies(n) {
+  for (const c of [...copies]) {
+    if (+c.dataset.i >= n) { io.unobserve(c); c.remove(); copies.splice(copies.indexOf(c), 1); }
+  }
+  const have = new Set([cur, ...copies.map(c => +c.dataset.i)]);
+  for (let i = 0; i < n; i++) {
+    if (have.has(i)) continue;
+    const c = makeSheet(i);
+    place(c, i);
+    copies.push(c);
+    box.append(c);
+    io.observe(c);
+  }
 }
 
 /* ---------- status bar ---------- */
@@ -219,17 +260,19 @@ export function reset() { cur = 0; shown = 0; stage.scrollTop = 0; layout(); }
 
 let refreshT;
 export function changed() {
+  edits++;
   const before = total();
   keepTogether();
   pad();
   const after = total();
   if (after !== before && mode() === 'scroll') {
-    keepCaret(() => { cur = Math.min(cur, after - 1); build(); setTop(cur * pageH); });
+    if (cur > after - 1) go(after - 1);
+    resizeCopies(after);
   } else if (cur > after - 1) {
     go(after - 1);
   }
   clearTimeout(refreshT);
-  refreshT = setTimeout(refresh, 120);
+  refreshT = setTimeout(refresh, 250);
   label();
   requestAnimationFrame(followCaret);
 }
@@ -427,7 +470,7 @@ function go(n) {
   if (busy) { pending = n; return; }
   if (n === cur) { setTop(cur * pageH); return; }
   const m = mode();
-  if (m === 'scroll') { activate(n); scrollToPage(n, 'nearest'); }
+  if (m === 'scroll') { activate(n); scrollToPage(n, 'nearest'); shown = n; label(); }
   else if (m === 'spread') pairStart(n) === pairStart(cur) ? activate(n) : turn(n);
   else styleOf() === 'notebook' ? flipUp(n) : flipSide(n);
 }

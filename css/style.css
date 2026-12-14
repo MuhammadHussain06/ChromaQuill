@@ -16,6 +16,13 @@ body {
   font: 15px/1.5 Inter, system-ui, sans-serif; background: #111;
 }
 button, input, select { font: inherit; color: inherit; }
+/* Feel like an app on touch screens: no grey tap flash, no accidental text selection on controls,
+   no pull-to-refresh or rubber-banding of the whole page, and a small press response on buttons. */
+html { -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }
+button, .filebtn, .bar, .status, .player, .drawer h2, .drawer h3, .tile, .folder { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+button { touch-action: manipulation; transition: transform .12s ease, background-color .15s ease, opacity .15s ease; }
+button:active:not(:disabled) { transform: scale(.94); }
+#stage, .drawer, .home, .pop { overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
 button { cursor: pointer; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
@@ -220,6 +227,7 @@ button { cursor: pointer; }
   display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0 10px;
   background: var(--ui); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
   border-top: 1px solid var(--line); font-size: 13px;
+  transition: transform .22s ease;
 }
 .st-left, .st-right { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; }
 .st-right { justify-content: flex-end; }
@@ -305,6 +313,7 @@ select option { color: #111; }
   padding: 8px 14px; border-radius: 20px;
   background: var(--ui); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
   border: 1px solid var(--line); box-shadow: 0 10px 40px rgba(0, 0, 0, .3);
+  transition: opacity .2s ease, transform .2s ease;
 }
 .p-transport, .p-side, .volume { display: flex; align-items: center; gap: 2px; }
 .pb {
@@ -545,5 +554,7 @@ body.at-home .bar, body.at-home #stage, body.at-home .drawer, body.at-home .stat
 }
 
 /* Phone keyboard open: the page area runs down to the keyboard, without the status bar and player. */
-body.kbd .status, body.kbd .player, body.kbd .pill { display: none !important; }
+body.kbd .status { transform: translateY(100%); }
+body.kbd .player, body.kbd .pill { opacity: 0; pointer-events: none; transform: translate(-50%, 20px); }
+body.kbd .pill { transform: translateY(20px); }
 body.kbd #stage { bottom: 0; padding-bottom: 24px; }
