@@ -10,7 +10,21 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@500&family=Crimson+Pro:ital,wght@0,400;0,600;1,400&family=Inter:wght@400;600&family=JetBrains+Mono&family=Lora:ital,wght@0,400;0,600;1,400&family=Merriweather:ital,wght@0,400;1,400&family=Nunito:wght@400;600&family=Patrick+Hand&family=Special+Elite&display=swap">
-<link rel="stylesheet" href="css/style.css?v=202612141842">
+<script>
+// If this page is an older saved copy than the live site, fetch the new one and reload once.
+{
+  const V = '202612141846';
+  fetch('version.txt', { cache: 'no-store' }).then(r => r.ok ? r.text() : V).then(live => {
+    live = live.trim();
+    if (live === V) return;
+    let tried = null;
+    try { tried = sessionStorage.getItem('cp.reloadedFor'); sessionStorage.setItem('cp.reloadedFor', live); } catch {}
+    if (tried === live) return;
+    fetch(location.pathname, { cache: 'reload' }).finally(() => location.reload());
+  }).catch(() => {});
+}
+</script>
+<link rel="stylesheet" href="css/style.css?v=202612141846">
 </head>
 <body>
 
@@ -326,20 +340,20 @@
 <script type="importmap">
 {
   "imports": {
-    "./js/app.js": "./js/app.js?v=202612141842",
-    "./js/db.js": "./js/db.js?v=202612141842",
-    "./js/editor.js": "./js/editor.js?v=202612141842",
-    "./js/home.js": "./js/home.js?v=202612141842",
-    "./js/look.js": "./js/look.js?v=202612141842",
-    "./js/md.js": "./js/md.js?v=202612141842",
-    "./js/music.js": "./js/music.js?v=202612141842",
-    "./js/pager.js": "./js/pager.js?v=202612141842",
-    "./js/presets.js": "./js/presets.js?v=202612141842",
-    "./js/spotify.js": "./js/spotify.js?v=202612141842",
-    "./js/tools.js": "./js/tools.js?v=202612141842"
+    "./js/app.js": "./js/app.js?v=202612141846",
+    "./js/db.js": "./js/db.js?v=202612141846",
+    "./js/editor.js": "./js/editor.js?v=202612141846",
+    "./js/home.js": "./js/home.js?v=202612141846",
+    "./js/look.js": "./js/look.js?v=202612141846",
+    "./js/md.js": "./js/md.js?v=202612141846",
+    "./js/music.js": "./js/music.js?v=202612141846",
+    "./js/pager.js": "./js/pager.js?v=202612141846",
+    "./js/presets.js": "./js/presets.js?v=202612141846",
+    "./js/spotify.js": "./js/spotify.js?v=202612141846",
+    "./js/tools.js": "./js/tools.js?v=202612141846"
   }
 }
 </script>
-<script type="module" src="./js/app.js?v=202612141842"></script>
+<script type="module" src="./js/app.js?v=202612141846"></script>
 </body>
 </html>

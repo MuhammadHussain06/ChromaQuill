@@ -57,7 +57,7 @@ Or enable GitHub Pages (Settings → Pages → Deploy from branch → `main` / r
 
 ## Releasing
 
-Run `scripts/bump-version.sh` before pushing. It stamps a new version on the stylesheet and every script in `index.html`, so browsers load the update instead of mixing cached old files with new ones.
+Run `scripts/bump-version.sh` before pushing. It stamps a new version on the stylesheet, every script and `version.txt`. Browsers then load the update, and a page opened from an older saved copy notices and reloads itself.
 
 ## Structure
 
