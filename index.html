@@ -18,13 +18,46 @@
 <canvas id="sparkles" aria-hidden="true"></canvas>
 <canvas id="viz" aria-hidden="true"></canvas>
 
+<section id="home" class="home" hidden aria-label="Home">
+  <div class="home-in">
+    <header class="home-head">
+      <h1><img src="icon.svg" alt="" width="40" height="40"> ColourPencil</h1>
+      <button id="homeContinue" class="cta" hidden></button>
+    </header>
+
+    <div class="tiles">
+      <div class="tile"><span class="big" id="stTotal">0</span><span class="lab">words written across all projects</span></div>
+      <div class="tile"><span class="big" id="stChars">0</span><span class="lab">characters</span></div>
+      <div class="tile">
+        <span class="big" id="stToday">0</span><span class="lab" id="stTodayOf">of 100 goal</span>
+        <div class="meter"><div id="todayBar"></div></div>
+      </div>
+      <div class="tile"><span class="big" id="stStreak">0</span><span class="lab" id="stStreakOf">days · best 0</span></div>
+    </div>
+
+    <div class="habit">
+      <div class="habit-head">
+        <h2>Writing habit</h2>
+        <label class="goal">Daily goal <input type="number" id="goal" min="1" max="100000" step="10" inputmode="numeric"> words</label>
+      </div>
+      <div id="chart" class="chart" role="img" aria-label="Words written each day over the last 14 days"></div>
+      <p id="stAvg" class="hint"></p>
+    </div>
+
+    <h2 class="sec">Projects</h2>
+    <div id="folders" class="folders"></div>
+  </div>
+</section>
+
 <header class="bar">
-  <button class="icon" id="menuBtn" aria-label="Projects and scenes" title="Projects and scenes">☰</button>
+  <button class="icon" id="homeBtn" aria-label="Home" title="Home: projects and stats"><img src="icon.svg" alt="" width="26" height="26"></button>
+  <button class="icon" id="menuBtn" aria-label="Scenes" title="Scenes">☰</button>
   <div class="crumbs">
     <span id="projName" class="proj">ColourPencil</span>
     <input id="sceneTitle" aria-label="Scene title" placeholder="Untitled scene">
   </div>
   <nav class="tools">
+    <button id="textBtn" title="Formatting, styles and fonts" aria-label="Text"><span class="ic" aria-hidden="true">Aa</span><span class="lbl">Text</span></button>
     <button id="synBtn" title="Synonyms for the word at the cursor" aria-label="Synonyms"><span class="ic" aria-hidden="true">≈</span><span class="lbl">Synonyms</span></button>
     <button id="proofBtn" title="Check spelling and grammar" aria-label="Proofread"><span class="ic" aria-hidden="true">✓</span><span class="lbl">Proofread</span></button>
     <button id="lookBtn" title="Theme, background and page" aria-label="Look"><span class="ic" aria-hidden="true">◐</span><span class="lbl">Look</span></button>
@@ -50,17 +83,35 @@
 </aside>
 
 <main id="stage">
-  <section id="page" class="page">
-    <div class="lines" aria-hidden="true"></div>
-    <div class="spiral" aria-hidden="true"></div>
-    <textarea id="editor" spellcheck="true" placeholder="Start writing…" aria-label="Scene text"></textarea>
-    <footer class="page-foot">
-      <span id="count">0 words</span>
-      <span id="nowSong" class="now"></span>
-      <span id="saved">Saved</span>
-    </footer>
-  </section>
+  <div id="pages" class="pages">
+    <section id="page" class="page">
+      <div class="lines" aria-hidden="true"></div>
+      <div class="spiral" aria-hidden="true"></div>
+      <div id="editor" contenteditable="true" spellcheck="true" role="textbox" aria-multiline="true" aria-label="Scene text" data-placeholder="Start writing…"></div>
+      <span class="pnum" aria-hidden="true"></span>
+    </section>
+  </div>
 </main>
+
+<footer id="status" class="status">
+  <span class="st-left"><span id="count">0 words</span><span id="saved">Saved</span></span>
+  <span class="pager">
+    <button id="pgPrev" aria-label="Previous page" title="Previous page">‹</button>
+    <span id="pgNum">Page 1 of 1</span>
+    <button id="pgNext" aria-label="Next page" title="Next page">›</button>
+  </span>
+  <span class="st-right">
+    <span class="zoom">
+      <button id="zoomOut" aria-label="Zoom out" title="Zoom out">−</button>
+      <button id="zoomLbl" title="Reset zoom to 100%">100%</button>
+      <button id="zoomIn" aria-label="Zoom in" title="Zoom in">+</button>
+    </span>
+    <span class="views" role="group" aria-label="Page view">
+      <button id="vSingle" title="One page" aria-label="One page"><i class="pg"></i></button>
+      <button id="vSpread" title="Two pages side by side" aria-label="Two pages"><i class="pg"></i><i class="pg"></i></button>
+    </span>
+  </span>
+</footer>
 
 <aside id="look" class="drawer right" aria-label="Look">
   <div class="drawer-head">
@@ -97,14 +148,51 @@
   <label class="toggle"><input type="checkbox" id="sparkle"> Sparkles</label>
 
   <h3>Page</h3>
-  <div class="seg" id="pageStyle">
+  <div class="seg two" id="pageStyle">
     <button data-v="document">Document</button>
-    <button data-v="lined">Lined</button>
     <button data-v="notebook">Notebook</button>
+    <button data-v="lined">Exercise book</button>
+    <button data-v="book">Book</button>
   </div>
+  <p class="hint" id="pageHint"></p>
   <div class="row"><label>Paper colour <input type="color" id="pageColor"></label></div>
   <label class="slider">Opacity <input type="range" id="opacity" min="0" max="100"><output></output></label>
   <label class="slider">Blur <input type="range" id="blur" min="0" max="24"><output></output></label>
+  <label class="slider">Sheet <input type="range" id="width" min="480" max="1000" step="20"><output></output></label>
+</aside>
+
+<aside id="text" class="drawer left dock" aria-label="Text">
+  <div class="drawer-head">
+    <h2>Text</h2>
+    <button class="icon" data-close="text" aria-label="Close">✕</button>
+  </div>
+
+  <h3>Paragraph style</h3>
+  <div id="paraStyles" class="para-styles">
+    <button data-b="title"><span class="s-title">Title</span></button>
+    <button data-b="h1"><span class="s-h1">Heading 1</span></button>
+    <button data-b="h2"><span class="s-h2">Heading 2</span></button>
+    <button data-b="h3"><span class="s-h3">Heading 3</span></button>
+    <button data-b="normal"><span class="s-normal">Normal</span></button>
+  </div>
+
+  <h3>Format</h3>
+  <div class="fmt" role="toolbar" aria-label="Formatting">
+    <button data-cmd="bold" title="Bold (Ctrl+B)" aria-label="Bold"><b>B</b></button>
+    <button data-cmd="italic" title="Italic (Ctrl+I)" aria-label="Italic"><i>I</i></button>
+    <button data-cmd="underline" title="Underline (Ctrl+U)" aria-label="Underline"><u>U</u></button>
+    <button data-cmd="strikeThrough" title="Strikethrough" aria-label="Strikethrough"><s>S</s></button>
+    <span class="sep"></span>
+    <button data-cmd="justifyLeft" title="Align left" aria-label="Align left"><i class="al l"></i></button>
+    <button data-cmd="justifyCenter" title="Centre" aria-label="Centre"><i class="al c"></i></button>
+    <button data-cmd="justifyRight" title="Align right" aria-label="Align right"><i class="al r"></i></button>
+    <button data-cmd="justifyFull" title="Justify" aria-label="Justify"><i class="al j"></i></button>
+    <span class="sep"></span>
+    <button data-cmd="insertUnorderedList" title="Bulleted list" aria-label="Bulleted list">•≡</button>
+    <button data-cmd="insertOrderedList" title="Numbered list" aria-label="Numbered list">1≡</button>
+    <button data-cmd="removeFormat" title="Clear formatting" aria-label="Clear formatting">⌫</button>
+  </div>
+  <p class="hint">Shortcuts: Ctrl+Alt+0 Normal, Ctrl+Alt+1–3 headings, Ctrl+Alt+T Title.</p>
 
   <h3>Text colour</h3>
   <div class="seg" id="textMode">
@@ -121,8 +209,41 @@
 
   <h3>Font</h3>
   <select id="font" aria-label="Font"></select>
-  <label class="slider">Size <input type="range" id="fontSize" min="14" max="30"><output></output></label>
-  <label class="slider">Width <input type="range" id="width" min="480" max="1100" step="20"><output></output></label>
+  <div class="row">
+    <label>Size <select id="fontPt" aria-label="Font size in points" class="mini"></select></label>
+  </div>
+  <p class="hint">Sizes are in points, like a word processor, on an A4 sheet.</p>
+
+  <h3>Style settings</h3>
+  <div class="seg five" id="styleEdit">
+    <button data-v="title">Title</button>
+    <button data-v="h1">H1</button>
+    <button data-v="h2">H2</button>
+    <button data-v="h3">H3</button>
+    <button data-v="normal">Normal</button>
+  </div>
+  <div id="styleForm" class="style-form">
+    <label class="field" data-heading>Font <select id="sFont"></select></label>
+    <div class="row" data-heading>
+      <label>Size <select id="sPt" class="mini"></select></label>
+      <label class="toggle"><input type="checkbox" id="sOwnColor"> Own colour</label>
+      <input type="color" id="sColor" aria-label="Style colour">
+    </div>
+    <div class="row" data-heading>
+      <label class="toggle"><input type="checkbox" id="sBold"> Bold</label>
+      <label class="toggle"><input type="checkbox" id="sItalic"> Italic</label>
+    </div>
+    <div class="seg" id="sAlign">
+      <button data-v="left">Left</button>
+      <button data-v="center">Centre</button>
+      <button data-v="right">Right</button>
+      <button data-v="justify">Justify</button>
+    </div>
+    <label class="slider" data-heading>Before <input type="range" id="sBefore" min="0" max="3"><output></output></label>
+    <label class="slider">After <input type="range" id="sAfter" min="0" max="3"><output></output></label>
+    <label class="toggle" data-normal><input type="checkbox" id="sIndent"> Indent first line</label>
+    <p class="hint">Spacing is in lines, so every page holds whole lines.</p>
+  </div>
 </aside>
 
 <aside id="music" class="drawer right" aria-label="Music">

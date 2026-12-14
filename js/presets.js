@@ -4,15 +4,27 @@ export const DEFAULTS = {
   imgDesk: null, imgPhone: null, dim: 10, sparkle: false,
   pageStyle: 'document', pageColor: '#ffffff', opacity: 70, blur: 8,
   textMode: 'solid', textColor: '#2b2140', t1: '#7a3cff', t2: '#ff5fa2', tAngle: 90,
-  font: 'Lora', fontSize: 19, width: 760,
+  font: 'Lora', fontPt: 12, width: 760,
   viz: 'off', vizColor: '#ffffff',
+  styles: {
+    title: { font: '', pt: 26, color: '', bold: true, italic: false, align: 'center', before: 0, after: 1 },
+    h1: { font: '', pt: 18, color: '', bold: true, italic: false, align: 'left', before: 1, after: 0 },
+    h2: { font: '', pt: 15, color: '', bold: true, italic: false, align: 'left', before: 1, after: 0 },
+    h3: { font: '', pt: 13, color: '', bold: true, italic: true, align: 'left', before: 1, after: 0 },
+    normal: { align: 'left', after: 0, indent: false },
+  },
 };
+
+export const STYLE_KEYS = ['title', 'h1', 'h2', 'h3', 'normal'];
+// Which HTML block each paragraph style is stored as.
+export const STYLE_TAGS = { title: 'h1', h1: 'h2', h2: 'h3', h3: 'h4', normal: 'p' };
 
 // Page styles carry their own paper colour so switching style looks right immediately.
 export const PAGE_STYLES = {
-  document: { label: 'Document', pageColor: '#ffffff' },
-  lined: { label: 'Lined', pageColor: '#ffffff' },
-  notebook: { label: 'Notebook', pageColor: '#fbefb4' },
+  document: { label: 'Document', pageColor: '#ffffff', hint: 'Pages stack like a word processor. Scroll, or use the page buttons; two-page view is in the status bar.' },
+  notebook: { label: 'Notebook', pageColor: '#fff59a', opacity: 96, hint: 'A spiral pad, one page at a time. Pages flip up over the spiral.' },
+  lined: { label: 'Exercise book', pageColor: '#ffffff', opacity: 96, hint: 'Two lined pages with the binding in the middle. Pages turn over the binding.' },
+  book: { label: 'Book', pageColor: '#f4e8cf', opacity: 100, hint: 'A storybook spread on textured paper. Pages turn like a printed book.' },
 };
 
 export const BG_GRADIENTS = [
@@ -52,3 +64,5 @@ export const FONTS = [
   ['Caveat', 'Caveat (loose handwriting)'],
   ['JetBrains Mono', 'JetBrains Mono (mono)'],
 ];
+
+export const FONT_SIZES = [9, 10, 11, 12, 13, 14, 16, 18, 20, 22, 24, 28];

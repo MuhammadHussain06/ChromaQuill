@@ -1,18 +1,22 @@
-// IndexedDB wrapper. Stores: projects, scenes, songs (audio blobs), images (background blobs).
+// IndexedDB wrapper. Stores: projects, scenes, songs (audio blobs), images (background blobs), days (writing stats).
 const NAME = 'colourpencil';
-const VERSION = 1;
+const VERSION = 2;
 let dbp;
 
 function open() {
   if (dbp) return dbp;
   dbp = new Promise((resolve, reject) => {
     const req = indexedDB.open(NAME, VERSION);
-    req.onupgradeneeded = () => {
+    req.onupgradeneeded = e => {
       const db = req.result;
-      db.createObjectStore('projects', { keyPath: 'id' });
-      db.createObjectStore('scenes', { keyPath: 'id' }).createIndex('project', 'projectId');
-      db.createObjectStore('songs', { keyPath: 'id' }).createIndex('project', 'projectId');
-      db.createObjectStore('images', { keyPath: 'id' });
+      if (e.oldVersion < 1) {
+        db.createObjectStore('projects', { keyPath: 'id' });
+        db.createObjectStore('scenes', { keyPath: 'id' }).createIndex('project', 'projectId');
+        db.createObjectStore('songs', { keyPath: 'id' }).createIndex('project', 'projectId');
+        db.createObjectStore('images', { keyPath: 'id' });
+      }
+      // Words written per day, keyed by local date (YYYY-MM-DD).
+      if (e.oldVersion < 2) db.createObjectStore('days', { keyPath: 'date' });
     };
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);

@@ -1,7 +1,8 @@
 // Synonyms (Datamuse) and proofreading (LanguageTool). Both only send text when asked.
-const pop = document.getElementById('pop');
+import { plain, rangeAt, replaceRange, textMap, esc } from './editor.js';
 
-const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const pop = document.getElementById('pop');
+const editor = document.getElementById('editor');
 
 export function closePop() { pop.hidden = true; pop.innerHTML = ''; }
 
@@ -13,18 +14,26 @@ function place(anchor) {
   pop.style.top = (r.bottom + 8) + 'px';
 }
 
-// Expands a caret or partial selection to the whole word under it.
-function wordAt(ta) {
-  let { selectionStart: s, selectionEnd: e, value: v } = ta;
+// The word under the caret (or the selected word) as a DOM range.
+function wordRange() {
+  const sel = getSelection();
+  if (!sel.rangeCount || !editor.contains(sel.anchorNode)) return null;
+  const r = sel.getRangeAt(0);
+  const node = r.startContainer;
+  if (node.nodeType !== 3) return null;
   const isW = c => /[\p{L}\p{M}'’-]/u.test(c);
-  if (s === e || !v.slice(s, e).trim()) {
-    while (s > 0 && isW(v[s - 1])) s--;
-    while (e < v.length && isW(v[e])) e++;
+  const t = node.textContent;
+  let s = r.startOffset, e = r.collapsed ? s : (r.endContainer === node ? r.endOffset : t.length);
+  if (r.collapsed || !t.slice(s, e).trim()) {
+    while (s > 0 && isW(t[s - 1])) s--;
+    while (e < t.length && isW(t[e])) e++;
   }
-  const word = v.slice(s, e).trim().replace(/^['’-]+|['’-]+$/g, '');
-  if (!word) return null;
-  const off = v.slice(s, e).indexOf(word);
-  return { word, start: s + off, end: s + off + word.length };
+  while (s < e && /['’-]/.test(t[s])) s++;
+  while (e > s && /['’-]/.test(t[e - 1])) e--;
+  if (s === e) return null;
+  const w = document.createRange();
+  w.setStart(node, s); w.setEnd(node, e);
+  return w;
 }
 
 function matchCase(src, w) {
@@ -33,36 +42,27 @@ function matchCase(src, w) {
   return w;
 }
 
-function replaceRange(ta, start, end, text) {
-  ta.focus();
-  ta.setSelectionRange(start, end);
-  // execCommand keeps the browser's undo history; fall back if unsupported.
-  if (!document.execCommand('insertText', false, text)) {
-    ta.setRangeText(text, start, end, 'end');
-  }
-  ta.dispatchEvent(new Event('input', { bubbles: true }));
-}
-
-export async function synonyms(ta, anchor, toast) {
-  const hit = wordAt(ta);
-  if (!hit) { toast('Put the cursor on a word first'); return; }
-  pop.innerHTML = `<h4>Looking up “${esc(hit.word)}”…</h4>`;
+export async function synonyms(anchor, toast) {
+  const range = wordRange();
+  if (!range) { toast('Put the cursor on a word first'); return; }
+  const word = range.toString();
+  pop.innerHTML = `<h4>Looking up “${esc(word)}”…</h4>`;
   place(anchor);
   try {
-    const q = encodeURIComponent(hit.word.toLowerCase());
+    const q = encodeURIComponent(word.toLowerCase());
     const [syn, like] = await Promise.all([
       fetch(`https://api.datamuse.com/words?rel_syn=${q}&max=24`).then(r => r.json()),
       fetch(`https://api.datamuse.com/words?ml=${q}&max=24`).then(r => r.json()),
     ]);
     const seen = new Set();
     const words = [...syn, ...like].map(x => x.word)
-      .filter(w => !w.includes(' ') && w !== hit.word.toLowerCase() && !seen.has(w) && seen.add(w))
+      .filter(w => !w.includes(' ') && w !== word.toLowerCase() && !seen.has(w) && seen.add(w))
       .slice(0, 24);
-    if (!words.length) { pop.innerHTML = `<h4>No synonyms found for “${esc(hit.word)}”</h4>`; return; }
-    pop.innerHTML = `<h4>Instead of “${esc(hit.word)}”</h4><div class="words">${
-      words.map(w => `<button data-w="${esc(w)}">${esc(matchCase(hit.word, w))}</button>`).join('')}</div>`;
+    if (!words.length) { pop.innerHTML = `<h4>No synonyms found for “${esc(word)}”</h4>`; return; }
+    pop.innerHTML = `<h4>Instead of “${esc(word)}”</h4><div class="words">${
+      words.map(w => `<button data-w="${esc(w)}">${esc(matchCase(word, w))}</button>`).join('')}</div>`;
     pop.querySelectorAll('button').forEach(b => b.onclick = () => {
-      replaceRange(ta, hit.start, hit.end, matchCase(hit.word, b.dataset.w));
+      replaceRange(range, matchCase(word, b.dataset.w));
       closePop();
     });
     place(anchor);
@@ -71,47 +71,51 @@ export async function synonyms(ta, anchor, toast) {
   }
 }
 
-export async function proofread(ta, anchor, toast) {
-  const sel = ta.selectionStart !== ta.selectionEnd;
-  const base = sel ? ta.selectionStart : 0;
-  const text = sel ? ta.value.slice(ta.selectionStart, ta.selectionEnd) : ta.value;
-  if (!text.trim()) { toast('Nothing to check yet'); return; }
-  if (text.length > 18000) { toast('Select a shorter part to check (under ~18k characters)'); return; }
-  pop.innerHTML = `<h4>Checking ${sel ? 'selection' : 'scene'}…</h4>`;
+export async function proofread(anchor, toast) {
+  const text = plain();
+  const sel = getSelection();
+  let base = 0, chunk = text;
+  // With a selection, check only that part, located by its plain-text offsets.
+  if (sel.rangeCount && !sel.isCollapsed && editor.contains(sel.anchorNode)) {
+    const r = sel.getRangeAt(0), map = textMap();
+    const at = (node, off) => {
+      const hit = map.find(m => m.node === node);
+      return hit ? hit.start + off : null;
+    };
+    const a = at(r.startContainer, r.startOffset), b = at(r.endContainer, r.endOffset);
+    if (a != null && b != null && b > a) { base = a; chunk = text.slice(a, b); }
+  }
+  if (!chunk.trim()) { toast('Nothing to check yet'); return; }
+  if (chunk.length > 18000) { toast('Select a shorter part to check (under ~18k characters)'); return; }
+  pop.innerHTML = `<h4>Checking ${chunk !== text ? 'selection' : 'scene'}…</h4>`;
   place(anchor);
+  let matches;
   try {
-    const body = new URLSearchParams({ text, language: 'auto', preferredVariants: 'en-GB' });
+    const body = new URLSearchParams({ text: chunk, language: 'auto', preferredVariants: 'en-GB' });
     const res = await fetch('https://api.languagetool.org/v2/check', { method: 'POST', body });
     if (!res.ok) throw new Error(res.status);
-    const { matches } = await res.json();
-    render(matches);
+    ({ matches } = await res.json());
   } catch {
     pop.innerHTML = '<h4>Couldn’t reach LanguageTool. You may be offline or over the free limit; try again in a minute.</h4>';
+    return;
   }
+  if (!matches.length) { pop.innerHTML = '<h4>No issues found ✓</h4>'; return; }
 
-  function render(matches) {
-    if (!matches.length) { pop.innerHTML = '<h4>No issues found ✓</h4>'; return; }
-    // Length change of each applied fix, so later offsets can be shifted.
-    const deltas = {};
-    const shiftBefore = i => Object.entries(deltas)
-      .filter(([j]) => matches[j].offset < matches[i].offset)
-      .reduce((a, [, d]) => a + d, 0);
-    pop.innerHTML = `<h4>${matches.length} suggestion${matches.length > 1 ? 's' : ''}</h4>` + matches.map((m, i) => {
-      const bad = text.substr(m.offset, m.length);
-      const reps = m.replacements.slice(0, 4).map(r => `<button data-i="${i}" data-r="${esc(r.value)}">${esc(r.value) || '(remove)'}</button>`).join('');
-      return `<div class="issue" data-i="${i}"><q>${esc(bad)}</q> — ${esc(m.message)}<div class="fix">${reps}</div></div>`;
-    }).join('');
-    const done = new Set();
-    pop.querySelectorAll('.fix button').forEach(b => b.onclick = () => {
-      const i = +b.dataset.i;
-      if (done.has(i)) return;
-      const m = matches[i];
-      const start = base + m.offset + shiftBefore(i);
-      replaceRange(ta, start, start + m.length, b.dataset.r);
-      done.add(i);
-      deltas[i] = b.dataset.r.length - m.length;
-      b.closest('.issue').remove();
-      if (!pop.querySelector('.issue')) closePop();
-    });
-  }
+  // Length change of each applied fix, so later offsets can be shifted.
+  const deltas = {};
+  const shift = i => Object.entries(deltas).filter(([j]) => matches[j].offset < matches[i].offset).reduce((a, [, d]) => a + d, 0);
+  pop.innerHTML = `<h4>${matches.length} suggestion${matches.length > 1 ? 's' : ''}</h4>` + matches.map((m, i) => {
+    const bad = chunk.substr(m.offset, m.length);
+    const reps = m.replacements.slice(0, 4).map(r => `<button data-i="${i}" data-r="${esc(r.value)}">${esc(r.value) || '(remove)'}</button>`).join('');
+    return `<div class="issue"><q>${esc(bad)}</q> — ${esc(m.message)}<div class="fix">${reps}</div></div>`;
+  }).join('');
+  pop.querySelectorAll('.fix button').forEach(b => b.onclick = () => {
+    const i = +b.dataset.i, m = matches[i];
+    const start = base + m.offset + shift(i);
+    const r = rangeAt(start, start + m.length);
+    if (r) replaceRange(r, b.dataset.r);
+    deltas[i] = b.dataset.r.length - m.length;
+    b.closest('.issue').remove();
+    if (!pop.querySelector('.issue')) closePop();
+  });
 }

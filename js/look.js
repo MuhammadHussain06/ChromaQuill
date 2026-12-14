@@ -43,9 +43,10 @@ export async function apply(s) {
   const vars = {
     '--page': s.pageColor, '--page-a': s.opacity / 100, '--blur': s.blur + 'px',
     '--ink': s.textColor, '--t1': s.t1, '--t2': s.t2, '--tAngle': s.tAngle + 'deg',
-    '--font': `"${s.font}"`, '--size': s.fontSize + 'px', '--width': s.width + 'px',
+    '--font': `"${s.font}"`, '--pt': s.fontPt, '--width': s.width + 'px',
   };
   for (const k in vars) root.style.setProperty(k, vars[k]);
+  applyStyles(s.styles);
   page.className = 'page ' + s.pageStyle;
   editor.classList.toggle('grad', s.textMode === 'gradient');
   document.querySelector('meta[name=theme-color]').content = s.theme === 'light' ? '#ffffff' : '#1b1430';
@@ -105,6 +106,26 @@ const sparkles = (() => {
   document.addEventListener('visibilitychange', () => document.hidden ? stop() : start());
   return { set(v) { on = v; v ? start() : stop(); } };
 })();
+
+// Paragraph styles become CSS variables read by the editor's h1–h4 and p rules.
+function applyStyles(st) {
+  for (const k of ['title', 'h1', 'h2', 'h3']) {
+    const v = st[k];
+    const set = (name, val) => val == null || val === '' ? root.style.removeProperty(`--${k}-${name}`) : root.style.setProperty(`--${k}-${name}`, val);
+    set('pt', v.pt);
+    set('font', v.font ? `"${v.font}"` : '');
+    set('weight', v.bold ? 700 : 400);
+    set('style', v.italic ? 'italic' : 'normal');
+    set('align', v.align);
+    set('before', v.before);
+    set('after', v.after);
+    set('color', v.color);
+    set('fill', v.color);
+  }
+  root.style.setProperty('--p-align', st.normal.align);
+  root.style.setProperty('--p-after', st.normal.after);
+  root.style.setProperty('--p-indent', st.normal.indent ? '2em' : '0');
+}
 
 export async function saveImage(file) {
   const id = db.uid();

@@ -2,8 +2,12 @@ import * as db from './db.js';
 import * as look from './look.js';
 import * as music from './music.js';
 import * as spotify from './spotify.js';
+import * as pager from './pager.js';
+import * as ed from './editor.js';
+import * as home from './home.js';
+import { htmlToMd, mdToHtml, splitFrontMatter } from './md.js';
 import { synonyms, proofread, closePop } from './tools.js';
-import { DEFAULTS, PAGE_STYLES, BG_GRADIENTS, BG_SOLIDS, TEXT_SOLIDS, TEXT_GRADIENTS, FONTS } from './presets.js';
+import { DEFAULTS, PAGE_STYLES, BG_GRADIENTS, BG_SOLIDS, TEXT_SOLIDS, TEXT_GRADIENTS, FONTS, FONT_SIZES, STYLE_KEYS } from './presets.js';
 
 const $ = id => document.getElementById(id);
 const editor = $('editor');
@@ -74,22 +78,38 @@ function download(name, blob) {
 const safeName = s => (s || 'untitled').replace(/[^\p{L}\p{N} _.-]+/gu, '').trim().slice(0, 80) || 'untitled';
 const words = t => (t.match(/[\p{L}\p{N}'’-]+/gu) || []).length;
 
-/* ---------- drawers ---------- */
+/* ---------- panels ---------- */
 
-const drawers = ['side', 'look', 'music'];
-function openDrawer(id) {
-  drawers.forEach(d => $(d).classList.toggle('open', d === id && !$(d).classList.contains('open')));
-  $('scrim').hidden = !drawers.some(d => $(d).classList.contains('open'));
+// Left: Scenes (overlay) or Text. Right: Look or Music. On wide screens Text, Look and Music dock beside the page.
+const groups = { side: 'l', text: 'l', look: 'r', music: 'r' };
+const wide = () => innerWidth >= 1100;
+function syncPanels() {
+  const open = id => $(id).classList.contains('open');
+  const dockL = wide() && open('text') && !open('side');
+  const dockR = wide() && (open('look') || open('music'));
+  document.body.classList.toggle('dock-l', dockL);
+  document.body.classList.toggle('dock-r', dockR);
+  $('scrim').hidden = !(open('side') || (!wide() && Object.keys(groups).some(open)));
+  mem.set('dock', [open('text') ? 'text' : '', open('look') ? 'look' : open('music') ? 'music' : ''].join(','));
+  setTimeout(() => pager.layout(), 280);
 }
-function closeDrawers() {
-  drawers.forEach(d => $(d).classList.remove('open'));
-  $('scrim').hidden = true;
+function openDrawer(id, force) {
+  const on = force ?? !$(id).classList.contains('open');
+  for (const d in groups) if (groups[d] === groups[id] && d !== id) $(d).classList.remove('open');
+  if (!wide()) for (const d in groups) if (d !== id) $(d).classList.remove('open');
+  $(id).classList.toggle('open', on);
+  syncPanels();
+}
+function closeDrawers(all = !wide()) {
+  for (const d in groups) if (all || d === 'side') $(d).classList.remove('open');
+  syncPanels();
 }
 $('menuBtn').onclick = () => openDrawer('side');
+$('textBtn').onclick = () => openDrawer('text');
 $('lookBtn').onclick = () => openDrawer('look');
 $('musicBtn').onclick = () => openDrawer('music');
-$('scrim').onclick = closeDrawers;
-document.querySelectorAll('[data-close]').forEach(b => b.onclick = closeDrawers);
+$('scrim').onclick = () => closeDrawers();
+document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => openDrawer(b.dataset.close, false));
 addEventListener('keydown', e => {
   if (e.key === 'Escape') { closePop(); closeDrawers(); }
   if ((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); saveScene.flush(); toast('Saved'); }
@@ -98,6 +118,13 @@ addEventListener('pointerdown', e => {
   const pop = $('pop');
   if (!pop.hidden && !pop.contains(e.target) && !e.target.closest('#synBtn,#proofBtn')) closePop();
 });
+function restorePanels() {
+  if (!wide()) return;
+  const [l, r] = (mem.get('dock') ?? 'text,look').split(',');
+  if (l) $(l).classList.add('open');
+  if (r) $(r).classList.add('open');
+  syncPanels();
+}
 
 /* ---------- projects ---------- */
 
@@ -107,7 +134,7 @@ async function newProject(name) {
     settings: { ...DEFAULTS }, history: {}, lastSong: null,
   };
   await db.put('projects', p);
-  const s = { id: db.uid(), projectId: p.id, title: 'Scene 1', text: '', updated: Date.now(), order: 0, songs: [] };
+  const s = { id: db.uid(), projectId: p.id, title: 'Scene 1', html: '<p><br></p>', text: '', words: 0, updated: Date.now(), order: 0, songs: [] };
   await db.put('scenes', s);
   return p;
 }
@@ -124,47 +151,55 @@ async function renderProjects() {
     </li>`).join('');
 }
 
-$('projList').onclick = async e => {
-  const li = e.target.closest('li');
-  if (!li) return;
-  const id = li.dataset.id;
-  const act = e.target.dataset.act;
-  if (act === 'rename') {
-    const p = await db.get('projects', id);
-    const name = await ask('Rename project', p.name);
-    if (!name) return;
-    p.name = name;
-    await db.put('projects', p);
-    if (project?.id === id) { project.name = name; $('projName').textContent = name; }
-    renderProjects();
-  } else if (act === 'delete') {
-    const all = await db.all('projects');
-    if (all.length < 2) { toast('Keep at least one project'); return; }
-    const p = all.find(x => x.id === id);
-    if (!await confirmPop(`Delete “${p.name}” and all its scenes and songs?`)) return;
-    for (const s of await db.byProject('scenes', id)) await db.del('scenes', s.id);
-    for (const s of await db.byProject('songs', id)) await db.del('songs', s.id);
-    for (const img of [p.settings.imgDesk, p.settings.imgPhone]) if (img) await db.del('images', img);
-    await db.del('projects', id);
-    if (project?.id === id) await openProject(all.find(x => x.id !== id).id);
-    else renderProjects();
-  } else {
-    await openProject(id);
-    closeDrawers();
-  }
-};
+async function renameProject(id) {
+  const p = await db.get('projects', id);
+  const name = await ask('Rename project', p.name);
+  if (!name) return;
+  p.name = name;
+  await db.put('projects', p);
+  if (project?.id === id) { project.name = name; $('projName').textContent = name; }
+  renderProjects();
+  if (home.visible()) showHome();
+}
 
-$('newProj').onclick = async () => {
+async function deleteProject(id) {
+  const all = await db.all('projects');
+  if (all.length < 2) { toast('Keep at least one project'); return; }
+  const p = all.find(x => x.id === id);
+  if (!await confirmPop(`Delete “${p.name}” and all its scenes and songs?`)) return;
+  for (const s of await db.byProject('scenes', id)) await db.del('scenes', s.id);
+  for (const s of await db.byProject('songs', id)) await db.del('songs', s.id);
+  for (const img of [p.settings.imgDesk, p.settings.imgPhone]) if (img) await db.del('images', img);
+  await db.del('projects', id);
+  if (project?.id === id) { project = null; scene = null; if (!home.visible()) await openProject(all.find(x => x.id !== id).id); }
+  renderProjects();
+  if (home.visible()) showHome();
+}
+
+async function createProject() {
   const name = await ask('Name your project', 'New project');
   if (!name) return;
   const p = await newProject(name);
   await openProject(p.id);
+}
+
+$('projList').onclick = async e => {
+  const li = e.target.closest('li');
+  if (!li) return;
+  const act = e.target.dataset.act;
+  if (act === 'rename') renameProject(li.dataset.id);
+  else if (act === 'delete') deleteProject(li.dataset.id);
+  else { await openProject(li.dataset.id); closeDrawers(); }
 };
+
+$('newProj').onclick = createProject;
 
 async function openProject(id) {
   saveScene.flush();
+  home.hide();
   project = await db.get('projects', id);
-  project.settings = { ...DEFAULTS, ...project.settings };
+  const st = project.settings || {};
+  project.settings = { ...DEFAULTS, ...st, styles: mergeStyles(st.styles) };
   project.history ||= {};
   mem.set('project', id);
   $('projName').textContent = project.name;
@@ -181,6 +216,25 @@ async function openProject(id) {
   renderSongs(); renderHistory(); renderProjects();
   resumeLastSong();
 }
+
+function mergeStyles(saved = {}) {
+  const out = {};
+  for (const k of STYLE_KEYS) out[k] = { ...DEFAULTS.styles[k], ...(saved[k] || {}) };
+  return out;
+}
+
+/* ---------- home ---------- */
+
+async function showHome() {
+  saveScene.flush();
+  $('side').classList.remove('open');
+  $('scrim').hidden = true;
+  await home.render({ current: project?.id, onOpen: openProject, onNew: createProject, onRename: renameProject, onDelete: deleteProject });
+  home.show();
+}
+$('homeBtn').onclick = showHome;
+$('projName').onclick = showHome;
+document.addEventListener('goalchange', showHome);
 
 /* ---------- scenes ---------- */
 
@@ -218,7 +272,7 @@ $('sceneList').onclick = async e => {
 
 $('newScene').onclick = async () => {
   saveScene.flush();
-  const s = { id: db.uid(), projectId: project.id, title: `Scene ${scenes.length + 1}`, text: '', updated: Date.now(), order: scenes.length, songs: [] };
+  const s = { id: db.uid(), projectId: project.id, title: `Scene ${scenes.length + 1}`, html: '<p><br></p>', text: '', words: 0, updated: Date.now(), order: scenes.length, songs: [] };
   await db.put('scenes', s);
   scenes.push(s);
   await openScene(s.id);
@@ -229,36 +283,40 @@ async function openScene(id) {
   if (scene) saveScene.flush();
   scene = scenes.find(s => s.id === id);
   mem.set('scene.' + project.id, id);
-  editor.value = scene.text;
+  // Scenes from before rich text only have plain text.
+  scene.html ??= ed.textToHtml(scene.text);
+  ed.setHTML(scene.html);
+  scene.words ??= words(scene.text || '');
   $('sceneTitle').value = scene.title;
-  grow(); updateCount(); renderScenes();
-  $('stage').scrollTop = 0;
+  pager.reset(); updateCount(); renderScenes(); syncFormat();
 }
 
 const saveScene = debounce(() => {
   if (!scene) return;
-  scene.text = editor.value;
+  scene.html = ed.getHTML();
+  scene.text = ed.plain();
   scene.title = $('sceneTitle').value.trim() || 'Untitled scene';
   scene.updated = Date.now();
+  // New words count towards today's writing habit.
+  const n = words(scene.text);
+  home.record(n - (scene.words ?? n));
+  scene.words = n;
   db.put('scenes', scene).then(() => { $('saved').textContent = 'Saved'; });
 }, 600);
 
-function grow() {
-  editor.style.height = 'auto';
-  editor.style.height = editor.scrollHeight + 'px';
-}
+const grow = () => pager.layout();
 function updateCount() {
-  const n = words(editor.value);
+  const n = words(ed.plain());
   $('count').textContent = `${n.toLocaleString()} word${n === 1 ? '' : 's'}`;
+  editor.classList.toggle('empty', ed.isEmpty());
 }
 
 editor.addEventListener('input', () => {
   $('saved').textContent = 'Saving…';
-  grow(); updateCount(); saveScene();
+  pager.changed(); updateCount(); saveScene(); syncFormat();
 });
 $('sceneTitle').addEventListener('input', () => { saveScene(); });
 $('sceneTitle').addEventListener('change', () => { saveScene.flush(); renderScenes(); });
-addEventListener('resize', grow);
 function flushAll() { saveScene.flush(); saveProject.flush(); }
 addEventListener('pagehide', flushAll);
 document.addEventListener('visibilitychange', () => document.hidden && flushAll());
@@ -267,8 +325,10 @@ document.addEventListener('visibilitychange', () => document.hidden && flushAll(
 
 $('exportScene').onclick = () => {
   saveScene.flush();
-  download(safeName(scene.title) + '.md', new Blob([`# ${scene.title}\n\n${editor.value}\n`], { type: 'text/markdown' }));
+  download(safeName(scene.title) + '.md', new Blob([sceneMd(scene)], { type: 'text/markdown' }));
 };
+
+const sceneMd = s => `---\ntitle: ${s.title.replace(/\n/g, ' ')}\n---\n\n${htmlToMd(s.html ?? ed.textToHtml(s.text))}`;
 
 function loadScript(src) {
   return new Promise((resolve, reject) => {
@@ -285,7 +345,7 @@ $('exportProj').onclick = async () => {
   } catch { toast('Couldn’t load the zip library. Are you online?'); return; }
   const zip = new JSZip();
   const dir = zip.folder(safeName(project.name));
-  scenes.forEach((s, i) => dir.file(`${String(i + 1).padStart(2, '0')} ${safeName(s.title)}.md`, `# ${s.title}\n\n${s.text}\n`));
+  scenes.forEach((s, i) => dir.file(`${String(i + 1).padStart(2, '0')} ${safeName(s.title)}.md`, sceneMd(s)));
   const { imgDesk, imgPhone, ...settings } = project.settings;
   const songName = id => songs.find(x => x.id === id)?.name || project.history[id]?.name || null;
   dir.file('project.json', JSON.stringify({
@@ -300,11 +360,12 @@ $('exportProj').onclick = async () => {
 $('importMd').onchange = async e => {
   saveScene.flush();
   for (const f of e.target.files) {
-    let text = await f.text();
-    let title = f.name.replace(/\.(md|markdown|txt)$/i, '');
-    const m = text.match(/^#\s+(.+)\n+/);
-    if (m) { title = m[1].trim(); text = text.slice(m[0].length); }
-    const s = { id: db.uid(), projectId: project.id, title, text: text.replace(/\n$/, ''), updated: Date.now(), order: scenes.length, songs: [] };
+    const { title: fm, body } = splitFrontMatter(await f.text());
+    const title = fm || f.name.replace(/\.(md|markdown|txt)$/i, '');
+    const html = /\.txt$/i.test(f.name) ? ed.textToHtml(body) : mdToHtml(body);
+    const tmp = document.createElement('div'); tmp.innerHTML = html;
+    const text = ed.plain(tmp);
+    const s = { id: db.uid(), projectId: project.id, title, html, text, words: words(text), updated: Date.now(), order: scenes.length, songs: [] };
     await db.put('scenes', s);
     scenes.push(s);
   }
@@ -323,6 +384,7 @@ function setLook(patch) {
   saveProject();
 }
 
+$('fontPt').innerHTML = FONT_SIZES.map(n => `<option value="${n}">${n} pt</option>`).join('');
 $('font').innerHTML = FONTS.map(([v, label]) => `<option value="${esc(v)}">${esc(label)}</option>`).join('');
 
 const swatchBg = ([, a, b, c, ang]) => `linear-gradient(${ang}deg, ${a}, ${b}${c ? ', ' + c : ''})`;
@@ -357,7 +419,11 @@ for (const [id, key] of Object.entries(segs)) {
     const v = e.target.closest('button')?.dataset.v;
     if (!v) return;
     const patch = { [key]: v };
-    if (key === 'pageStyle') patch.pageColor = PAGE_STYLES[v].pageColor;
+    if (key === 'pageStyle') {
+      const st = PAGE_STYLES[v];
+      patch.pageColor = st.pageColor;
+      if (st.opacity) patch.opacity = Math.max(S().opacity, st.opacity);
+    }
     setLook(patch);
   };
 }
@@ -368,9 +434,9 @@ const inputs = {
   dim: ['dim', Number], sparkle: ['sparkle', Boolean],
   pageColor: ['pageColor', String], opacity: ['opacity', Number], blur: ['blur', Number],
   textColor: ['textColor', String], t1: ['t1', String], t2: ['t2', String], tAngle: ['tAngle', Number],
-  font: ['font', String], fontSize: ['fontSize', Number], width: ['width', Number],
+  font: ['font', String], fontPt: ['fontPt', Number], width: ['width', Number],
 };
-const units = { angle: '°', tAngle: '°', dim: '%', opacity: '%', blur: 'px', fontSize: 'px', width: 'px' };
+const units = { angle: '°', tAngle: '°', dim: '%', opacity: '%', blur: 'px', width: 'px' };
 for (const [id, [key, parse]] of Object.entries(inputs)) {
   $(id).addEventListener('input', e => {
     const el = e.target;
@@ -395,12 +461,14 @@ function syncLookPanel() {
     el.hidden = !show;
   });
   $('c3').parentElement.hidden = s.bgType !== 'gradient' || !s.use3;
-  document.querySelectorAll('#look [data-tshow]').forEach(el => { el.hidden = el.dataset.tshow !== s.textMode; });
+  document.querySelectorAll('#text [data-tshow]').forEach(el => { el.hidden = el.dataset.tshow !== s.textMode; });
   $('bgSwatches').querySelectorAll('button').forEach(b => {
     const g = b.dataset.g && BG_GRADIENTS[b.dataset.g];
     b.classList.toggle('on', g ? s.bgType === 'gradient' && g[1] === s.c1 && g[2] === s.c2 : s.bgType === 'solid' && b.dataset.c === s.c1);
   });
+  $('pageHint').textContent = PAGE_STYLES[s.pageStyle]?.hint || '';
   renderTextSwatches();
+  syncStyleForm();
   $('textSwatches').querySelectorAll('button').forEach(b => {
     const g = b.dataset.g && TEXT_GRADIENTS[b.dataset.g];
     b.classList.toggle('on', g ? g[1] === s.t1 && g[2] === s.t2 : b.dataset.c === s.textColor);
@@ -488,7 +556,6 @@ music.init({
       scene.songs ||= [];
       if (!scene.songs.includes(song.id)) { scene.songs.push(song.id); db.put('scenes', scene); }
     }
-    $('nowSong').textContent = '♪ ' + song.name;
     renderSongs(); renderHistory();
   },
   onTime(song, t) {
@@ -520,13 +587,11 @@ async function resumeLastSong() {
   const last = project.lastSong;
   if (!last || !songs.find(s => s.id === last.id)) {
     if (!songs.length) { music.stop(); $('player').hidden = true; $('pill').hidden = true; }
-    $('nowSong').textContent = '';
     return;
   }
   if (music.current()?.id === last.id) return;
   await music.load(last.id, last.at, false);
   const name = songs.find(s => s.id === last.id).name;
-  $('nowSong').textContent = '♪ ' + name;
   if (quietResume) quietResume = false;
   else toast(`Ready where you left off: ${name}`);
 }
@@ -551,30 +616,119 @@ $('spUse').onclick = () => spotify.use();
 $('spLocal').onclick = () => spotify.stopUsing();
 $('spDisconnect').onclick = () => spotify.disconnect();
 
+
+/* ---------- text panel: paragraph styles, formatting, style settings ---------- */
+
+// Toolbar buttons must not take focus away from the text they format.
+for (const sel of ['#paraStyles', '.fmt']) {
+  document.querySelector(sel).addEventListener('pointerdown', e => { if (e.target.closest('button')) e.preventDefault(); });
+}
+$('paraStyles').onclick = e => {
+  const b = e.target.closest('button');
+  if (b) { ed.setBlock(b.dataset.b); syncFormat(); }
+};
+document.querySelector('.fmt').onclick = e => {
+  const b = e.target.closest('button');
+  if (b) { ed.command(b.dataset.cmd); syncFormat(); }
+};
+
+function syncFormat() {
+  const st = ed.state();
+  $('paraStyles').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.b === st.style));
+  document.querySelectorAll('.fmt button').forEach(b => {
+    const c = b.dataset.cmd;
+    const on = c.startsWith('justify')
+      ? ({ justifyLeft: 'left', justifyCenter: 'center', justifyRight: 'right', justifyFull: 'justify' })[c] === st.align
+      : !!st[c];
+    b.classList.toggle('on', on);
+  });
+}
+document.addEventListener('selectionchange', () => {
+  if (editor.contains(getSelection().anchorNode)) syncFormat();
+});
+
+let editing = 'h1';
+const ptOptions = [...new Set([...FONT_SIZES, 32, 36, 40, 48])].sort((a, b) => a - b);
+$('sPt').innerHTML = ptOptions.map(n => `<option value="${n}">${n} pt</option>`).join('');
+$('sFont').innerHTML = '<option value="">Same as Normal</option>' + FONTS.map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join('');
+
+$('styleEdit').onclick = e => {
+  const v = e.target.closest('button')?.dataset.v;
+  if (v) { editing = v; syncStyleForm(); }
+};
+function setStyle(patch) {
+  const styles = structuredClone(S().styles);
+  Object.assign(styles[editing], patch);
+  setLook({ styles });
+}
+$('sFont').onchange = e => setStyle({ font: e.target.value });
+$('sPt').onchange = e => setStyle({ pt: +e.target.value });
+$('sOwnColor').onchange = e => setStyle({ color: e.target.checked ? $('sColor').value : '' });
+$('sColor').addEventListener('input', e => { $('sOwnColor').checked = true; setStyle({ color: e.target.value }); });
+$('sBold').onchange = e => setStyle({ bold: e.target.checked });
+$('sItalic').onchange = e => setStyle({ italic: e.target.checked });
+$('sIndent').onchange = e => setStyle({ indent: e.target.checked });
+$('sBefore').addEventListener('input', e => setStyle({ before: +e.target.value }));
+$('sAfter').addEventListener('input', e => setStyle({ after: +e.target.value }));
+$('sAlign').onclick = e => {
+  const v = e.target.closest('button')?.dataset.v;
+  if (v) setStyle({ align: v });
+};
+
+function syncStyleForm() {
+  const st = S().styles[editing];
+  const isNormal = editing === 'normal';
+  $('styleEdit').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === editing));
+  document.querySelectorAll('#styleForm [data-heading]').forEach(el => { el.hidden = isNormal; });
+  document.querySelectorAll('#styleForm [data-normal]').forEach(el => { el.hidden = !isNormal; });
+  $('sAlign').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === st.align));
+  const lines = n => `${n} line${n === 1 ? '' : 's'}`;
+  $('sAfter').value = st.after; $('sAfter').closest('.slider').querySelector('output').textContent = lines(st.after);
+  $('sIndent').checked = !!st.indent;
+  if (isNormal) return;
+  $('sFont').value = st.font || '';
+  $('sPt').value = st.pt;
+  $('sOwnColor').checked = !!st.color;
+  if (st.color) $('sColor').value = st.color;
+  $('sBold').checked = !!st.bold;
+  $('sItalic').checked = !!st.italic;
+  $('sBefore').value = st.before; $('sBefore').closest('.slider').querySelector('output').textContent = lines(st.before);
+}
+
 /* ---------- tools ---------- */
 
-$('synBtn').onclick = () => synonyms(editor, $('synBtn'), toast);
-$('proofBtn').onclick = () => proofread(editor, $('proofBtn'), toast);
+$('synBtn').onclick = () => synonyms($('synBtn'), toast);
+$('proofBtn').onclick = () => proofread($('proofBtn'), toast);
 
 /* ---------- start ---------- */
 
 async function start() {
-  if (await spotify.handleRedirect()) { quietResume = true; openDrawer('music'); $('spotify').open = true; }
+  if (await spotify.handleRedirect()) { spotifyReturn = quietResume = true; setTimeout(() => { openDrawer('music', true); $('spotify').open = true; }, 0); }
   syncSpotify();
   let list = await db.all('projects');
   if (!list.length) {
     const p = await newProject('My first project');
     const [s] = await db.byProject('scenes', p.id);
     s.title = 'Welcome';
-    s.text = 'This is your first page. Open Look to pick a background, paper and text colour, or Music to add songs from your device.\n\nPut the cursor on a word and tap Synonyms to swap it. Proofread checks the scene (or just what you select).\n\nEverything saves on this device as you type.';
+    s.html = '<h1>Welcome to ColourPencil</h1>'
+      + '<p>This is your first page. <b>Text</b> (left) has paragraph styles, formatting and fonts. <b>Look</b> (right) changes the background and the paper: try Notebook, Exercise book or Book.</p>'
+      + '<h2>Music</h2><p>Add songs from your device in <b>Music</b>. They stay with this project, and the visualizer moves to them.</p>'
+      + '<h2>Words</h2><p>Put the cursor on a word and tap <b>Synonyms</b> to swap it. <b>Proofread</b> checks the scene, or just what you select.</p>'
+      + '<p>Everything saves on this device as you type. The home button shows all your projects and your writing habit.</p>';
+    const tmp = document.createElement('div'); tmp.innerHTML = s.html;
+    s.text = ed.plain(tmp); s.words = words(s.text);
     await db.put('scenes', s);
     list = [p];
   }
   const want = mem.get('project');
   await openProject((list.find(p => p.id === want) || list[0]).id);
+  restorePanels();
+  if (!spotifyReturn) await showHome();
 }
+let spotifyReturn = false;
 
-document.fonts?.ready.then(() => grow());
+document.fonts?.ready.then(() => project && grow());
+addEventListener('resize', () => syncPanels());
 
 start().catch(err => {
   console.error(err);

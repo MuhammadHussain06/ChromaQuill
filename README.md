@@ -4,25 +4,38 @@ A vibe-writing app. Every project gets its own look and its own soundtrack, so o
 
 ## Features
 
-- **Projects and scenes:** each project holds scenes you can reorder, rename, import (.md) and export (.md, or the whole project as a .zip).
-- **Look, per project**
-  - Light and dark theme
-  - Background: gradient and solid swatches, your own colours, or your own image (separate desktop and phone images), with dim and optional sparkles
-  - Page: Document, Lined (exercise book) or Notebook (yellow paper with spiral rings), with paper colour, opacity and blur, so you can type straight onto your background
-  - Text: colour swatches, any colour, or a gradient across the letters
-  - Free Google Fonts: serif, sans, typewriter, handwriting and mono, plus size and page width
+- **Home screen:** every project as a folder (coloured by its background), total words and characters across projects, and a writing habit: today's words against a daily goal, current and best streak, and a 14-day chart.
+- **Projects and scenes:** scenes you can reorder, rename, import (.md) and export (.md, or the whole project as a .zip).
+- **Real pages:** text is laid out on A4 sheets that each hold a fixed number of lines, with sizes in points like a word processor. Every paragraph style snaps to the line grid, and headings keep with the next paragraph, so pages never cut a line.
+  - **Document:** pages stack like Word. Scroll or use the page buttons; one or two pages across.
+  - **Notebook:** a yellow spiral pad. Pages flip up over the 3D spiral.
+  - **Exercise book:** a two-page lined spread with a stapled binding. Pages turn over the binding.
+  - **Book:** a storybook spread on textured paper with page edges. Pages turn like a printed book.
+  - Status bar with page navigation, zoom (also Ctrl + scroll) and the one/two-page view.
+- **Text panel (left):** Title, Heading 1–3 and Normal paragraph styles; bold, italic, underline, strikethrough, alignment, lists and clear formatting; solid or gradient text colour; free Google Fonts. Each paragraph style has its own settings: font, size, colour, bold, italic, alignment and spacing (in lines), plus first-line indent for Normal.
+- **Look panel (right):** light/dark theme; background from gradient and solid swatches, your own colours or your own image (separate desktop and phone images), with dim and sparkles; paper colour, opacity and blur so you can type over the background; sheet size. On wide screens both panels dock beside the page.
 - **Music from your own files:** add mp3, m4a, wav or mp4 audio to a project. Mini player with skip, ±10s, A–B section looping and song looping.
-  - Visualizer: bars, wave or rings, in a colour you pick
+  - Visualizer: bars, wave or rings, reacting to the real audio, in a colour you pick
   - Remembers the last song and where you stopped, and keeps a history of everything you played while writing the project (its soundtrack)
-  - Records which songs played during each scene
-- **Optional Spotify Premium connection**, tucked away at the bottom of Music. Each user makes their own free Spotify developer app (Spotify caps shared apps at a few users), so there's a [setup guide](spotify.html) that's upfront about what does and doesn't work. On a computer it plays inside the tab with the Web Playback SDK; on phones it remote-controls the Spotify app.
+- **Optional Spotify Premium connection**, tucked away at the bottom of Music. Each user makes their own free Spotify developer app (Spotify caps shared apps at a few users), so there's a [setup guide](spotify.html) that's upfront about what does and doesn't work.
 - **Synonyms** for the word at the cursor, via the free [Datamuse API](https://www.datamuse.com/api/)
 - **Proofreading** of a scene or selection, via the free [LanguageTool](https://languagetool.org/) API. Suggestions only; nothing is rewritten unless you tap a fix.
 - Autosaves as you type. No accounts, no server.
 
+### Shortcuts
+
+| Keys | Does |
+| --- | --- |
+| Ctrl+B / I / U | Bold / italic / underline |
+| Ctrl+Alt+T | Title |
+| Ctrl+Alt+1, 2, 3 | Heading 1, 2, 3 |
+| Ctrl+Alt+0 | Normal |
+| Ctrl + scroll | Zoom |
+| Ctrl+S | Save now |
+
 ## Privacy
 
-Everything (text, settings, images, songs) is stored in your browser's IndexedDB on your device. Text only leaves the device when you press **Synonyms** (the one word) or **Proofread** (the scene or selection, sent to LanguageTool).
+Everything (text, settings, images, songs, writing stats) is stored in your browser's IndexedDB on your device. Text only leaves the device when you press **Synonyms** (the one word) or **Proofread** (the scene or selection, sent to LanguageTool).
 
 Clearing your browser's site data deletes your projects, so use **Export project** for backups.
 
@@ -44,8 +57,12 @@ Or enable GitHub Pages (Settings → Pages → Deploy from branch → `main` / r
 ```
 index.html        layout and panels
 css/style.css     themes, page styles, player
-js/app.js         projects, scenes, look panel, music panel, export/import
-js/look.js        applies a project's look; background and sparkles
+js/app.js         projects, scenes, panels, text and look settings, music panel, export/import
+js/editor.js      rich-text editing, formatting commands, sanitising
+js/pager.js       A4 pagination, document scrolling, flips and page turns, zoom
+js/home.js        home screen, project folders, writing habit stats
+js/md.js          Markdown import and export
+js/look.js        applies a project's look and paragraph styles; background and sparkles
 js/music.js       audio player, A–B loop, visualizer
 js/tools.js       synonyms and proofreading
 js/spotify.js     optional Spotify Premium connection (PKCE login, playback)

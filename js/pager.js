@@ -1,0 +1,505 @@
+// Splits a scene into A4 pages that each hold a whole number of lines.
+// The editor is exactly one page tall and is scrolled by whole pages; every other page on
+// screen is a read-only copy that hands the caret over when clicked.
+//   Document:       pages stacked like a word processor (one or two across), scrolled.
+//   Notebook:       one page, flips up over the spiral.
+//   Exercise book,
+//   Book:           two-page spread, pages turn over the spine (one page on narrow screens).
+import { pathTo, nodeAt } from './editor.js';
+
+const stage = document.getElementById('stage');
+const box = document.getElementById('pages');
+const page = document.getElementById('page');
+const editor = document.getElementById('editor');
+const num = document.getElementById('pgNum');
+const zoomLbl = document.getElementById('zoomLbl');
+const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+const root = document.documentElement;
+
+let cur = 0;          // page the editor is on
+let shown = 0;        // page reported in the status bar
+let pageH = 0;
+let busy = false;
+let pending = null;
+let quiet = false;
+let copies = [];
+
+const pref = {
+  get(k, d) { try { return localStorage.getItem('cp.view.' + k) ?? d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem('cp.view.' + k, v); } catch { /* storage unavailable */ } },
+};
+let zoom = parseFloat(pref.get('zoom', '1')) || 1;
+let docSpread = pref.get('spread', '0') === '1';
+
+const styleOf = () => ['notebook', 'lined', 'book'].find(s => page.classList.contains(s)) || 'document';
+function mode() {
+  const s = styleOf();
+  if (s === 'document') return 'scroll';
+  if (s === 'notebook') return 'single';
+  return stage.clientWidth >= 720 ? 'spread' : 'single';
+}
+const total = () => Math.max(1, Math.round(editor.scrollHeight / pageH));
+const pairStart = i => i - (i % 2);
+
+function setTop(y) {
+  quiet = true;
+  editor.scrollTop = y;
+  requestAnimationFrame(() => { quiet = false; });
+}
+
+// Pads the content so it always ends on a whole page; otherwise the last page can't scroll fully into view.
+// Content height comes from the last block, because shrinking the padding to measure would clamp
+// the scroll position and look like the caret moving back a page.
+function pad() {
+  const last = editor.lastElementChild;
+  const content = last ? last.offsetTop + last.offsetHeight + parseFloat(getComputedStyle(last).marginBottom) : 0;
+  const pages = Math.max(1, Math.ceil((content - 1) / pageH));
+  editor.style.paddingBottom = Math.max(0, pages * pageH - content) + 'px';
+}
+
+// Like a word processor's "keep with next": a heading that would be cut by a page break,
+// or would sit alone at the bottom of a page, moves to the top of the next page.
+// The push is inline padding, which is never saved (only text alignment survives sanitising).
+function keepTogether() {
+  const heads = editor.querySelectorAll('h1,h2,h3,h4');
+  if (!heads.length) return;
+  // Extra room while re-measuring, so the scroll position isn't clamped (pad() sets the real value).
+  editor.style.paddingBottom = (parseFloat(editor.style.paddingBottom) || 0) + pageH * 3 + 'px';
+  for (const h of heads) h.style.paddingTop = '';
+  if (!pageH) return;
+  const lh = parseFloat(getComputedStyle(editor).lineHeight) || 24;
+  const base = editor.getBoundingClientRect().top - editor.scrollTop;
+  for (const h of heads) {
+    const r = h.getBoundingClientRect();
+    const top = r.top - base, bottom = r.bottom - base;
+    const end = (Math.floor(top / pageH + 1e-6) + 1) * pageH;
+    if (top % pageH < 1 && top > 0) continue; // already starts a page
+    if (bottom > end + .5 || end - bottom < lh - .5) h.style.paddingTop = (end - top) + 'px';
+  }
+}
+
+/* ---------- page copies ---------- */
+
+function makeSheet(i, cls = 'copy') {
+  const el = document.createElement('section');
+  el.className = page.className + ' ' + cls;
+  el.classList.remove('left', 'right');
+  el.dataset.i = i;
+  el.setAttribute('aria-hidden', 'true');
+  for (const sel of ['.lines', '.spiral']) el.append(page.querySelector(sel).cloneNode(true));
+  const g = document.createElement('div');
+  g.className = 'ghost';
+  el.append(g);
+  const n = document.createElement('span');
+  n.className = 'pnum';
+  el.append(n);
+  return el;
+}
+
+function fill(el, i = +el.dataset.i) {
+  el.dataset.i = i;
+  const g = el.querySelector('.ghost');
+  g.className = 'ghost' + (editor.classList.contains('grad') ? ' grad' : '');
+  g.style.top = editor.offsetTop + 'px';
+  g.style.height = pageH + 'px';
+  g.style.paddingBottom = editor.style.paddingBottom;
+  if (i < total()) {
+    if (g.innerHTML !== editor.innerHTML) g.innerHTML = editor.innerHTML;
+    g.scrollTop = i * pageH;
+  } else g.innerHTML = '';
+  el.querySelector('.pnum').textContent = i + 1;
+}
+
+// In document view only pages near the screen hold content, so long scenes stay fast.
+const io = new IntersectionObserver(entries => {
+  for (const e of entries) {
+    if (e.isIntersecting) fill(e.target);
+    else e.target.querySelector('.ghost').innerHTML = '';
+  }
+}, { root: stage, rootMargin: '800px 0px' });
+
+function clearCopies() {
+  copies.forEach(c => { io.unobserve(c); c.remove(); });
+  copies = [];
+}
+
+function sideOf(i) {
+  page.classList.remove('left', 'right');
+  if (mode() === 'spread') page.classList.add(i % 2 ? 'right' : 'left');
+}
+
+function build() {
+  clearCopies();
+  const m = mode();
+  page.dataset.i = cur;
+  page.querySelector('.pnum').textContent = cur + 1;
+  sideOf(cur);
+  if (m === 'single') { box.append(page); return; }
+  const from = m === 'spread' ? pairStart(cur) : 0;
+  const to = m === 'spread' ? from + 2 : total();
+  for (let i = from; i < to; i++) {
+    if (i === cur) { box.append(page); continue; }
+    const c = makeSheet(i);
+    copies.push(c);
+    box.append(c); // scrollTop only sticks once the copy is in the page
+    if (m === 'spread') { c.classList.add(i % 2 ? 'right' : 'left'); fill(c, i); } else io.observe(c);
+  }
+}
+
+function refresh() {
+  for (const c of copies) if (mode() === 'spread' || c.querySelector('.ghost').innerHTML) fill(c);
+}
+
+/* ---------- status bar ---------- */
+
+function label() {
+  const t = total();
+  if (mode() === 'spread') {
+    const a = pairStart(cur);
+    num.textContent = a + 1 < t ? `Pages ${a + 1}–${a + 2} of ${t}` : `Page ${a + 1} of ${t}`;
+  } else num.textContent = `Page ${shown + 1} of ${t}`;
+  page.querySelector('.pnum').textContent = cur + 1;
+}
+
+function visiblePage() {
+  const mid = stage.getBoundingClientRect().top + stage.clientHeight / 2;
+  let best = cur, dist = Infinity;
+  for (const el of box.children) {
+    const r = el.getBoundingClientRect();
+    const d = Math.abs((r.top + r.bottom) / 2 - mid);
+    if (d < dist) { dist = d; best = +el.dataset.i; }
+  }
+  return best;
+}
+stage.addEventListener('scroll', () => {
+  if (mode() !== 'scroll') return;
+  const v = visiblePage();
+  if (v !== shown) { shown = v; label(); }
+}, { passive: true });
+
+/* ---------- layout ---------- */
+
+function applyView() {
+  const m = mode();
+  root.style.setProperty('--zoom', zoom);
+  zoomLbl.textContent = Math.round(zoom * 100) + '%';
+  box.className = 'pages ' + m + (m === 'scroll' && docSpread ? ' two' : '') + ' ' + styleOf();
+  const vS = document.getElementById('vSingle'), vD = document.getElementById('vSpread');
+  vS.classList.toggle('on', !docSpread);
+  vD.classList.toggle('on', docSpread);
+  vS.disabled = vD.disabled = m !== 'scroll';
+  vD.title = m === 'scroll' ? 'Two pages side by side' : 'One or two pages is for Document; books always open as a spread';
+}
+
+export function layout() {
+  applyView();
+  // Measure the empty sheet; the editor's old height would otherwise stretch it.
+  editor.style.height = '0px';
+  const lh = parseFloat(getComputedStyle(editor).lineHeight) || 24;
+  const bottom = Math.min(editor.offsetTop, page.clientWidth * .1);
+  const avail = page.clientHeight - editor.offsetTop - bottom;
+  pageH = Math.max(3, Math.floor(avail / lh)) * lh;
+  editor.style.height = pageH + 'px';
+  keepTogether();
+  pad();
+  cur = Math.min(cur, total() - 1);
+  build();
+  setTop(cur * pageH);
+  shown = mode() === 'scroll' ? visiblePage() : cur;
+  label();
+}
+
+export function reset() { cur = 0; shown = 0; stage.scrollTop = 0; layout(); }
+
+let refreshT;
+export function changed() {
+  const before = total();
+  keepTogether();
+  pad();
+  const after = total();
+  if (after !== before && mode() === 'scroll') {
+    keepCaret(() => { cur = Math.min(cur, after - 1); build(); setTop(cur * pageH); });
+  } else if (cur > after - 1) {
+    go(after - 1);
+  }
+  clearTimeout(refreshT);
+  refreshT = setTimeout(refresh, 120);
+  label();
+  requestAnimationFrame(followCaret);
+}
+
+/* ---------- moving the editor between pages ---------- */
+
+// Moving the editor in the DOM collapses live ranges, so the caret is saved as node paths.
+function keepCaret(fn) {
+  const sel = getSelection();
+  const had = document.activeElement === editor;
+  let saved = null;
+  if (had && sel.rangeCount && editor.contains(sel.anchorNode)) {
+    const r = sel.getRangeAt(0);
+    saved = [pathTo(editor, r.startContainer), r.startOffset, pathTo(editor, r.endContainer), r.endOffset];
+  }
+  fn();
+  if (!had) return;
+  editor.focus({ preventScroll: true });
+  if (!saved) return;
+  const a = nodeAt(editor, saved[0]), b = nodeAt(editor, saved[2]);
+  if (!a || !b) return;
+  const r = document.createRange();
+  r.setStart(a, saved[1]); r.setEnd(b, saved[3]);
+  sel.removeAllRanges(); sel.addRange(r);
+}
+
+// Swaps the editor with the copy of page i (both are on screen).
+function activate(i, caret) {
+  if (i === cur) { if (caret) placeCaret(caret); return; }
+  const target = copies.find(c => +c.dataset.i === i);
+  if (!target) return;
+  const from = cur;
+  keepCaret(() => {
+    const ph = document.createComment('');
+    target.replaceWith(ph);
+    page.replaceWith(target);
+    ph.replaceWith(page);
+    target.classList.remove('left', 'right');
+    if (mode() === 'spread') target.classList.add(from % 2 ? 'right' : 'left');
+    cur = i;
+    page.dataset.i = i;
+    sideOf(i);
+    fill(target, from);
+    setTop(cur * pageH);
+  });
+  if (caret) placeCaret(caret);
+  if (mode() !== 'scroll') shown = cur;
+  label();
+}
+
+function placeCaret({ node, offset }) {
+  editor.focus({ preventScroll: true });
+  const r = document.createRange();
+  r.setStart(node, Math.min(offset, node.nodeType === 3 ? node.length : node.childNodes.length));
+  r.collapse(true);
+  const sel = getSelection();
+  sel.removeAllRanges(); sel.addRange(r);
+}
+
+// Clicking a copy puts the caret on the same spot in the editor.
+function caretFromPoint(ghost, x, y) {
+  const r = ghost.getBoundingClientRect();
+  x = Math.min(Math.max(x, r.left + 2), r.right - 2);
+  y = Math.min(Math.max(y, r.top + 2), r.bottom - 2);
+  let node, offset;
+  if (document.caretPositionFromPoint) {
+    const p = document.caretPositionFromPoint(x, y);
+    node = p?.offsetNode; offset = p?.offset;
+  } else if (document.caretRangeFromPoint) {
+    const p = document.caretRangeFromPoint(x, y);
+    node = p?.startContainer; offset = p?.startOffset;
+  }
+  if (!node || !ghost.contains(node)) return null;
+  const path = pathTo(ghost, node);
+  const target = path && nodeAt(editor, path);
+  return target ? { node: target, offset } : null;
+}
+
+box.addEventListener('pointerdown', e => {
+  const sheet = e.target.closest('.copy');
+  if (!sheet || e.button > 0 || busy) return;
+  const i = +sheet.dataset.i;
+  if (i >= total()) return;
+  e.preventDefault();
+  const g = sheet.querySelector('.ghost');
+  if (!g.innerHTML) fill(sheet);
+  activate(i, caretFromPoint(g, e.clientX, e.clientY) || { node: editor, offset: i > cur ? editor.childNodes.length : 0 });
+});
+
+/* ---------- animations ---------- */
+
+function sheetAt(i, rectOf) {
+  const s = makeSheet(i, 'flipper');
+  const r = rectOf.getBoundingClientRect(), b = box.getBoundingClientRect();
+  Object.assign(s.style, { left: r.left - b.left + 'px', top: r.top - b.top + 'px', width: r.width + 'px', height: r.height + 'px' });
+  return s;
+}
+
+// Notebook: the sheet lifts and flips up over the spiral.
+function flipUp(n) {
+  const forward = n > cur;
+  const show = () => { cur = n; shown = n; page.dataset.i = n; setTop(cur * pageH); label(); };
+  if (reduce.matches) { show(); return; }
+  busy = true;
+  const ov = sheetAt(forward ? cur : n, page);
+  box.append(ov); fill(ov, forward ? cur : n);
+  ov.style.transformOrigin = 'top center';
+  const frames = [{ transform: 'perspective(1800px) rotateX(0deg)' }, { transform: 'perspective(1800px) rotateX(-100deg)', filter: 'brightness(.7)' }];
+  if (forward) show();
+  ov.animate(forward ? frames : [...frames].reverse(), { duration: 700, easing: 'cubic-bezier(.45,.05,.35,1)', fill: 'forwards' })
+    .onfinish = () => { if (!forward) show(); ov.remove(); done(); };
+}
+
+// One page on narrow screens: turns sideways.
+function flipSide(n) {
+  const forward = n > cur;
+  const show = () => { cur = n; shown = n; page.dataset.i = n; setTop(cur * pageH); label(); };
+  if (reduce.matches) { show(); return; }
+  busy = true;
+  const ov = sheetAt(forward ? cur : n, page);
+  box.append(ov); fill(ov, forward ? cur : n);
+  ov.style.transformOrigin = 'left center';
+  const frames = [{ transform: 'perspective(2200px) rotateY(0deg)' }, { transform: 'perspective(2200px) rotateY(-100deg)', filter: 'brightness(.7)' }];
+  if (forward) show();
+  ov.animate(forward ? frames : [...frames].reverse(), { duration: 700, easing: 'cubic-bezier(.45,.05,.35,1)', fill: 'forwards' })
+    .onfinish = () => { if (!forward) show(); ov.remove(); done(); };
+}
+
+// Spread: a leaf with a page on each side turns over the spine.
+function turn(n) {
+  const forward = pairStart(n) > pairStart(cur);
+  const oldA = pairStart(cur), newA = pairStart(n);
+  const slots = [...box.children].filter(c => !c.classList.contains('flipper'));
+  const leftSlot = slots.find(c => c.classList.contains('left')) || slots[0];
+  const rightSlot = slots.find(c => c.classList.contains('right')) || slots[1];
+  const show = () => { cur = n; shown = n; build(); setTop(cur * pageH); label(); };
+  if (reduce.matches || !leftSlot || !rightSlot) { keepCaret(show); return; }
+  busy = true;
+
+  // Front of the leaf is the page that turns; back is the page it reveals.
+  const turning = forward ? rightSlot : leftSlot;
+  const leaf = document.createElement('div');
+  leaf.className = 'leaf ' + (forward ? 'fwd' : 'back');
+  const r = turning.getBoundingClientRect(), b = box.getBoundingClientRect();
+  Object.assign(leaf.style, { left: r.left - b.left + 'px', top: r.top - b.top + 'px', width: r.width + 'px', height: r.height + 'px' });
+  const front = makeSheet(forward ? oldA + 1 : oldA, 'face front');
+  const back = makeSheet(forward ? newA : newA + 1, 'face back');
+  front.classList.add(forward ? 'right' : 'left');
+  back.classList.add(forward ? 'left' : 'right');
+  leaf.append(front, back);
+  // The page that stays put until the leaf lands on it.
+  const cover = sheetAt(forward ? oldA : oldA + 1, forward ? leftSlot : rightSlot);
+  cover.classList.add(forward ? 'left' : 'right');
+
+  keepCaret(show);
+  box.append(cover, leaf);
+  fill(front, forward ? oldA + 1 : oldA);
+  fill(back, forward ? newA : newA + 1);
+  fill(cover, forward ? oldA : oldA + 1);
+  const shade = [{ '--shade': 0 }, { '--shade': .35, offset: .5 }, { '--shade': 0 }];
+  leaf.animate(
+    forward ? [{ transform: 'rotateY(0deg)' }, { transform: 'rotateY(-180deg)' }] : [{ transform: 'rotateY(0deg)' }, { transform: 'rotateY(180deg)' }],
+    { duration: 900, easing: 'cubic-bezier(.45,.05,.3,1)', fill: 'forwards' },
+  ).onfinish = () => { leaf.remove(); cover.remove(); done(); };
+  leaf.animate(shade, { duration: 900, fill: 'forwards' });
+}
+
+function done() {
+  busy = false;
+  if (pending != null) { const p = pending; pending = null; go(p); }
+  else followCaret();
+}
+
+// Which page the caret is on, measured from its position in the editor's content.
+function caretPage() {
+  const sel = getSelection();
+  if (document.activeElement !== editor || !sel.rangeCount || !editor.contains(sel.anchorNode)) return null;
+  const r = sel.getRangeAt(0);
+  let rect = r.getClientRects()[0];
+  if (!rect) {
+    const el = r.startContainer.nodeType === 1 ? r.startContainer : r.startContainer.parentElement;
+    const target = el === editor ? editor.childNodes[r.startOffset] || editor.lastChild : el;
+    rect = target?.getBoundingClientRect?.();
+  }
+  if (!rect) return null;
+  const y = rect.top + rect.height / 2 - editor.getBoundingClientRect().top + editor.scrollTop;
+  return Math.max(0, Math.min(total() - 1, Math.floor(y / pageH)));
+}
+function followCaret() {
+  if (busy) return;
+  const p = caretPage();
+  if (p != null && p !== cur) go(p);
+}
+
+/* ---------- navigation ---------- */
+
+// Moves the editor to page n, e.g. when the caret crosses a page edge.
+function go(n) {
+  n = Math.max(0, Math.min(total() - 1, n));
+  if (busy) { pending = n; return; }
+  if (n === cur) { setTop(cur * pageH); return; }
+  const m = mode();
+  if (m === 'scroll') { activate(n); scrollToPage(n, 'nearest'); }
+  else if (m === 'spread') pairStart(n) === pairStart(cur) ? activate(n) : turn(n);
+  else styleOf() === 'notebook' ? flipUp(n) : flipSide(n);
+}
+
+function scrollToPage(i, block = 'start') {
+  const el = [...box.children].find(c => +c.dataset.i === i);
+  if (!el) return;
+  const r = el.getBoundingClientRect(), s = stage.getBoundingClientRect();
+  if (block === 'nearest' && r.top >= s.top && r.bottom <= s.bottom) return;
+  const top = block === 'nearest' && r.bottom > s.bottom ? r.bottom - s.bottom + 24 : r.top - s.top - 24;
+  stage.scrollTo({ top: stage.scrollTop + top, behavior: reduce.matches ? 'auto' : 'smooth' });
+}
+
+function step(d) {
+  const m = mode();
+  if (m === 'scroll') {
+    const per = docSpread ? 2 : 1;
+    const n = Math.max(0, Math.min(total() - 1, (docSpread ? pairStart(shown) : shown) + d * per));
+    shown = n; label();
+    scrollToPage(n);
+  } else if (m === 'spread') {
+    const a = pairStart(cur) + d * 2;
+    if (a >= 0 && a < total()) go(a);
+  } else go(cur + d);
+}
+export const next = () => step(1);
+export const prev = () => step(-1);
+
+// The browser scrolls the editor to follow the caret; turn that into a page change.
+editor.addEventListener('scroll', () => {
+  if (quiet || !pageH) return;
+  const y = editor.scrollTop, here = cur * pageH;
+  if (Math.abs(y - here) < 2) return;
+  go(y > here ? Math.ceil(y / pageH - .01) : Math.floor(y / pageH + .01));
+});
+
+/* ---------- zoom and view ---------- */
+
+function setZoom(z) {
+  zoom = Math.round(Math.max(.5, Math.min(2, z)) * 10) / 10;
+  pref.set('zoom', zoom);
+  keepCaret(layout);
+  scrollToPage(cur, 'nearest');
+}
+
+let wheel = 0, wheelT = 0;
+stage.addEventListener('wheel', e => {
+  if (e.ctrlKey) { e.preventDefault(); setZoom(zoom + (e.deltaY < 0 ? .1 : -.1)); return; }
+  if (mode() === 'scroll') return; // documents scroll normally
+  e.preventDefault();
+  if (busy) return;
+  wheel = performance.now() - wheelT > 400 ? e.deltaY : wheel + e.deltaY;
+  wheelT = performance.now();
+  if (Math.abs(wheel) > 80) { wheel > 0 ? next() : prev(); wheel = 0; }
+}, { passive: false });
+
+// Swipe to turn pages in the book styles.
+let touch = null;
+stage.addEventListener('touchstart', e => { touch = mode() === 'scroll' ? null : [e.touches[0].clientX, e.touches[0].clientY]; }, { passive: true });
+stage.addEventListener('touchend', e => {
+  if (!touch) return;
+  const dx = touch[0] - e.changedTouches[0].clientX, dy = touch[1] - e.changedTouches[0].clientY;
+  touch = null;
+  const d = styleOf() === 'notebook' ? dy : dx;
+  if (Math.abs(d) > 60 && Math.abs(d) > Math.abs(styleOf() === 'notebook' ? dx : dy)) d > 0 ? next() : prev();
+}, { passive: true });
+
+document.getElementById('pgPrev').onclick = prev;
+document.getElementById('pgNext').onclick = next;
+document.getElementById('zoomIn').onclick = () => setZoom(zoom + .1);
+document.getElementById('zoomOut').onclick = () => setZoom(zoom - .1);
+zoomLbl.onclick = () => setZoom(1);
+document.getElementById('vSingle').onclick = () => { docSpread = false; pref.set('spread', '0'); keepCaret(layout); scrollToPage(cur, 'nearest'); };
+document.getElementById('vSpread').onclick = () => { docSpread = true; pref.set('spread', '1'); keepCaret(layout); scrollToPage(cur, 'nearest'); };
+let resizeT;
+addEventListener('resize', () => { clearTimeout(resizeT); resizeT = setTimeout(() => keepCaret(layout), 120); });
