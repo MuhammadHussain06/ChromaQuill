@@ -120,6 +120,7 @@ export function extTick(s) {
   if (s.id !== prev.id) clearAB();
   if (s.id && !s.paused && (s.id !== prev.id || prev.paused)) hooks.onStart({ id: s.id, name: s.name });
   if (B != null && s.t >= B) seekTo(A);
+  if (s.paused !== prev.paused) s.paused ? viz.stop() : viz.start();
   el.name.textContent = s.id ? s.name : 'Spotify: nothing playing';
   render(); drawAB();
 }
@@ -189,7 +190,26 @@ export const viz = (() => {
   const cv = $('viz');
   const ctx = cv.getContext('2d');
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
-  let ac, an, data, wave, raf = 0, type = 'off', color = '#ffffff';
+  let ac, an, raf = 0, type = 'off', color = '#ffffff';
+  const data = new Uint8Array(1024), wave = new Uint8Array(2048);
+
+  // Spotify's audio is protected and can't be analysed, so it gets an ambient stand-in:
+  // a slow, gently pulsing spectrum that doesn't follow the actual song.
+  function ambient() {
+    const t = performance.now() / 1000;
+    const beat = .55 + .45 * Math.pow(Math.max(0, Math.sin(t * Math.PI * 1.8)), 6);
+    for (let i = 0; i < data.length; i++) {
+      const fall = Math.max(0, 1 - i / (data.length * .55));
+      const drift = (Math.sin(t * .9 + i * .045) + Math.sin(t * 1.7 - i * .021) + 2) / 4;
+      data[i] = 255 * fall * (.25 + .75 * drift) * (i < 40 ? beat : .7 + .3 * beat);
+    }
+    for (let i = 0; i < wave.length; i++) {
+      const x = i / wave.length;
+      wave[i] = 128 + 60 * beat * (Math.sin(x * 18 + t * 2.4) * .6 + Math.sin(x * 41 - t * 3.1) * .25) * Math.sin(x * Math.PI);
+    }
+  }
+  function freq() { ext ? ambient() : an.getByteFrequencyData(data); }
+  function timeDomain() { ext ? ambient() : an.getByteTimeDomainData(wave); }
 
   function wake() {
     if (!ac) {
@@ -200,8 +220,6 @@ export const viz = (() => {
       an = ac.createAnalyser();
       an.fftSize = 2048; an.smoothingTimeConstant = .82;
       src.connect(an); an.connect(ac.destination);
-      data = new Uint8Array(an.frequencyBinCount);
-      wave = new Uint8Array(an.fftSize);
     }
     if (ac.state === 'suspended') ac.resume();
   }
@@ -211,7 +229,7 @@ export const viz = (() => {
     ctx.setTransform(r, 0, 0, r, 0, 0);
   }
   function bars(w, h) {
-    an.getByteFrequencyData(data);
+    freq();
     const n = 64, gap = 3, bw = (w - gap * (n - 1)) / n;
     ctx.fillStyle = color;
     for (let i = 0; i < n; i++) {
@@ -224,7 +242,7 @@ export const viz = (() => {
     }
   }
   function waveLine(w, h) {
-    an.getByteTimeDomainData(wave);
+    timeDomain();
     ctx.strokeStyle = color; ctx.lineWidth = 2.5; ctx.globalAlpha = .7;
     ctx.shadowColor = color; ctx.shadowBlur = 12;
     ctx.beginPath();
@@ -236,7 +254,7 @@ export const viz = (() => {
     ctx.stroke(); ctx.shadowBlur = 0;
   }
   function rings(w, h) {
-    an.getByteFrequencyData(data);
+    freq();
     let bass = 0, mid = 0;
     for (let i = 1; i < 12; i++) bass += data[i];
     for (let i = 20; i < 120; i++) mid += data[i];
@@ -252,17 +270,24 @@ export const viz = (() => {
     }
     ctx.shadowBlur = 0;
   }
+  // Draws in the writing area between the docked panels, so the panels don't hide it.
+  const stage = $('stage');
   function frame() {
-    const w = innerWidth, h = innerHeight;
-    ctx.clearRect(0, 0, w, h);
-    if (type === 'bars') bars(w, h);
-    else if (type === 'wave') waveLine(w, h);
-    else if (type === 'rings') rings(w, h);
+    ctx.clearRect(0, 0, innerWidth, innerHeight);
+    const r = stage.getBoundingClientRect();
+    ctx.save();
+    ctx.beginPath(); ctx.rect(r.left, r.top, r.width, r.height); ctx.clip();
+    ctx.translate(r.left, r.top);
+    if (type === 'bars') bars(r.width, r.height);
+    else if (type === 'wave') waveLine(r.width, r.height);
+    else if (type === 'rings') rings(r.width, r.height);
+    ctx.restore();
     ctx.globalAlpha = 1;
     raf = requestAnimationFrame(frame);
   }
   function start() {
-    if (raf || type === 'off' || !an || audio.paused || ext || reduce.matches) return;
+    const playing = ext ? !extState.paused : an && !audio.paused;
+    if (raf || type === 'off' || !playing || reduce.matches) return;
     size(); raf = requestAnimationFrame(frame);
   }
   function stop() {

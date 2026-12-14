@@ -17,7 +17,7 @@ A vibe-writing app. Every project gets its own look and its own soundtrack, so o
 - **Music from your own files:** add mp3, m4a, wav or mp4 audio to a project. Mini player with skip, ±10s, A–B section looping and song looping.
   - Visualizer: bars, wave or rings, reacting to the real audio, in a colour you pick
   - Remembers the last song and where you stopped, and keeps a history of everything you played while writing the project (its soundtrack)
-- **Optional Spotify Premium connection**, tucked away at the bottom of Music. Each user makes their own free Spotify developer app (Spotify caps shared apps at a few users), so there's a [setup guide](spotify.html) that's upfront about what does and doesn't work.
+- **Optional Spotify Premium connection**, tucked away at the bottom of Music. Each user makes their own free Spotify developer app (Spotify caps shared apps at a few users), so there's a [setup guide](spotify.html) that's upfront about what does and doesn't work. With Spotify the visualizer plays an ambient animation, because its audio can't be analysed.
 - **Synonyms** for the word at the cursor, via the free [Datamuse API](https://www.datamuse.com/api/)
 - **Proofreading** of a scene or selection, via the free [LanguageTool](https://languagetool.org/) API. Suggestions only; nothing is rewritten unless you tap a fix.
 - Autosaves as you type. No accounts, no server.

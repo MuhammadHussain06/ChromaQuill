@@ -607,8 +607,9 @@ function syncSpotify() {
   $('spUse').hidden = !!mode;
   $('spLocal').hidden = !mode;
   $('spStatus').textContent = !mode ? 'Connected. Your own files are playing for now.'
-    : mode === 'tab' ? 'Playing through Spotify in this tab.'
-    : 'Controlling the Spotify app on this device. Start a song there if nothing shows.';
+    : (mode === 'tab' ? 'Playing through Spotify in this tab.'
+      : 'Controlling the Spotify app on this device. Start a song there if nothing shows.')
+      + ' The visualizer runs as an ambient animation, since Spotify’s audio can’t be read.';
 }
 spotify.init({ toast, onChange: syncSpotify });
 $('spConnect').onclick = () => spotify.connect($('spClient').value);

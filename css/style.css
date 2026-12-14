@@ -24,7 +24,7 @@ button { cursor: pointer; }
 #bg, #sparkles, #viz { position: fixed; inset: 0; width: 100%; height: 100%; }
 #bg { z-index: 0; background-size: cover; background-position: center; }
 #sparkles { z-index: 1; pointer-events: none; }
-#viz { z-index: 2; pointer-events: none; }
+#viz { z-index: 4; pointer-events: none; }
 
 /* top bar */
 .bar {
