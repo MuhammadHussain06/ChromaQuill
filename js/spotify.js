@@ -185,7 +185,7 @@ function loadSdk() {
 async function startTab() {
   await loadSdk();
   player = new Spotify.Player({
-    name: 'ColourPencil',
+    name: 'Chroma Quill',
     getOAuthToken: cb => accessToken().then(cb).catch(() => toast('Spotify login expired; reconnect in Music')),
     volume: music.getVolume(),
   });
@@ -226,7 +226,7 @@ export async function use() {
       return;
     } catch (e) {
       player?.disconnect(); player = null; deviceId = null;
-      toast('Couldn’t play in this browser, so ColourPencil will control your Spotify app instead');
+      toast('Couldn’t play in this browser, so Chroma Quill will control your Spotify app instead');
     }
   }
   mode = 'remote';

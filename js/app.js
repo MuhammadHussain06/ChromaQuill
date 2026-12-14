@@ -721,7 +721,7 @@ async function start() {
     const p = await newProject('My first project');
     const [s] = await db.byProject('scenes', p.id);
     s.title = 'Welcome';
-    s.html = '<h1>Welcome to ColourPencil</h1>'
+    s.html = '<h1>Welcome to Chroma Quill</h1>'
       + '<p>This is your first page. <b>Text</b> (left) has paragraph styles, formatting and fonts. <b>Look</b> (right) changes the background and the paper: try Notebook, Exercise book or Book.</p>'
       + '<h2>Music</h2><p>Add songs from your device in <b>Music</b>. They stay with this project, and the visualizer moves to them.</p>'
       + '<h2>Words</h2><p>Put the cursor on a word and tap <b>Synonyms</b> to swap it. <b>Proofread</b> checks the scene, or just what you select.</p>'

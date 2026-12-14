@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Connect Spotify · ColourPencil</title>
+<title>Connect Spotify · Chroma Quill</title>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono&display=swap">
 <style>
@@ -34,12 +34,12 @@ button { font: inherit; font-size: 14px; border: 0; border-radius: 8px; padding:
 </head>
 <body>
 <main>
-  <a class="back" href="./">← Back to ColourPencil</a>
+  <a class="back" href="./">← Back to Chroma Quill</a>
   <h1>Connecting Spotify Premium</h1>
-  <p class="lead">An optional extra. Your own music files remain the main way to use ColourPencil, and they can do more. Read the whole page before deciding it's worth it.</p>
+  <p class="lead">An optional extra. Your own music files remain the main way to use Chroma Quill, and they can do more. Read the whole page before deciding it's worth it.</p>
 
   <div class="card warn">
-    <strong>Why the setup?</strong> Spotify only lets small apps like this one have a few users each. So instead of one shared login, you make your own private Spotify "app" (it's free, and only you will use it), then give ColourPencil its ID. It takes about five minutes, once.
+    <strong>Why the setup?</strong> Spotify only lets small apps like this one have a few users each. So instead of one shared login, you make your own private Spotify "app" (it's free, and only you will use it), then give Chroma Quill its ID. It takes about five minutes, once.
   </div>
 
   <h2>Before you start</h2>
@@ -57,7 +57,7 @@ button { font: inherit; font-size: 14px; border: 0; border-radius: 8px; padding:
         <li>A–B looping (a bit less precise than with files)</li>
         <li>Repeat song</li>
         <li>The project's soundtrack history</li>
-        <li>On a computer: plays right inside the ColourPencil tab</li>
+        <li>On a computer: plays right inside the Chroma Quill tab</li>
         <li>On a phone: remote-controls your Spotify app</li>
       </ul>
     </div>
@@ -75,31 +75,31 @@ button { font: inherit; font-size: 14px; border: 0; border-radius: 8px; padding:
   <h2>Setup</h2>
   <ol class="steps">
     <li>Go to <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener">developer.spotify.com/dashboard</a> and log in with your Spotify account. Accept the developer terms if asked.</li>
-    <li>Press <strong>Create app</strong>. Name it anything (for example "ColourPencil for me") and write any short description.</li>
+    <li>Press <strong>Create app</strong>. Name it anything (for example "Chroma Quill for me") and write any short description.</li>
     <li>
       Under <strong>Redirect URIs</strong>, paste this exactly and press <strong>Add</strong>:
       <div class="copyrow"><span class="uri" id="uri"></span><button id="copy">Copy</button></div>
-      <p class="small">It must match character for character, including the slash at the end. If you open ColourPencil from a different address later, add that address too.</p>
+      <p class="small">It must match character for character, including the slash at the end. If you open Chroma Quill from a different address later, add that address too.</p>
     </li>
     <li>Under <strong>Which API/SDKs are you planning to use?</strong>, tick <strong>Web API</strong> and <strong>Web Playback SDK</strong>. Agree to the terms and press <strong>Save</strong>.</li>
     <li>Open your new app's <strong>Settings</strong> and copy the <strong>Client ID</strong> (32 letters and numbers). You don't need the client secret; never paste that anywhere.</li>
-    <li>In ColourPencil, open <strong>Music</strong>, scroll to the very bottom, and open <strong>Have Spotify Premium™?</strong>. Paste the Client ID and press <strong>Connect Spotify</strong>, then agree on Spotify's page.</li>
-    <li>Back in ColourPencil, press <strong>Play through Spotify</strong>. On a phone, open the Spotify app and start a song first.</li>
+    <li>In Chroma Quill, open <strong>Music</strong>, scroll to the very bottom, and open <strong>Have Spotify Premium™?</strong>. Paste the Client ID and press <strong>Connect Spotify</strong>, then agree on Spotify's page.</li>
+    <li>Back in Chroma Quill, press <strong>Play through Spotify</strong>. On a phone, open the Spotify app and start a song first.</li>
   </ol>
 
   <h2>If something goes wrong</h2>
   <ul>
     <li><strong>"INVALID_CLIENT: Invalid redirect URI"</strong>: the address in step 3 doesn't match. Check the slash at the end, and http vs https.</li>
-    <li><strong>Running ColourPencil on your own computer?</strong> Spotify doesn't accept <code>localhost</code>. Open it at <code>http://127.0.0.1:8000/</code> instead and use that as the redirect URI.</li>
+    <li><strong>Running Chroma Quill on your own computer?</strong> Spotify doesn't accept <code>localhost</code>. Open it at <code>http://127.0.0.1:8000/</code> instead and use that as the redirect URI.</li>
     <li><strong>"Needs Premium"</strong>: the Spotify account you logged in with doesn't have Premium, or the app setup in step 4 wasn't saved.</li>
     <li><strong>Nothing plays on your phone</strong>: open the Spotify app, play any song, then come back.</li>
-    <li><strong>Gave up?</strong> Press Disconnect in ColourPencil. You can also remove its access at <a href="https://www.spotify.com/account/apps/" target="_blank" rel="noopener">spotify.com/account/apps</a>.</li>
+    <li><strong>Gave up?</strong> Press Disconnect in Chroma Quill. You can also remove its access at <a href="https://www.spotify.com/account/apps/" target="_blank" rel="noopener">spotify.com/account/apps</a>.</li>
   </ul>
 
   <h2>Privacy</h2>
-  <p>Your Spotify login stays in this browser on this device. ColourPencil has no server, so it talks only to Spotify, and only while connected.</p>
+  <p>Your Spotify login stays in this browser on this device. Chroma Quill has no server, so it talks only to Spotify, and only while connected.</p>
 
-  <p class="small">Spotify and Spotify Premium are trademarks of Spotify AB. ColourPencil isn't affiliated with or endorsed by Spotify.</p>
+  <p class="small">Spotify and Spotify Premium are trademarks of Spotify AB. Chroma Quill isn't affiliated with or endorsed by Spotify.</p>
 </main>
 <script>
 {

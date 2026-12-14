@@ -1,4 +1,5 @@
 // IndexedDB wrapper. Stores: projects, scenes, songs (audio blobs), images (background blobs), days (writing stats).
+// Named after the app's first name; kept so writing saved before the rename still loads.
 const NAME = 'colourpencil';
 const VERSION = 2;
 let dbp;

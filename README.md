@@ -1,4 +1,4 @@
-# ColourPencil
+# Chroma Quill
 
 A vibe-writing app. Every project gets its own look and its own soundtrack, so opening a project puts you straight back in its mood.
 
@@ -48,8 +48,8 @@ Clearing your browser's site data deletes your projects, so use **Export project
 It's a static site with no build step.
 
 ```bash
-git clone https://github.com/MuhammadHussain06/ColourPencil.git
-cd ColourPencil
+git clone https://github.com/MuhammadHussain06/ChromaQuill.git
+cd ChromaQuill
 python3 -m http.server 8000
 # open http://localhost:8000
 ```

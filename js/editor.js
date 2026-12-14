@@ -1,4 +1,4 @@
-// Rich-text editing on a contenteditable element, limited to the formatting ColourPencil supports.
+// Rich-text editing on a contenteditable element, limited to the formatting Chroma Quill supports.
 import { STYLE_TAGS } from './presets.js';
 
 const editor = document.getElementById('editor');

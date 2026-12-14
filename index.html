@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
-<title>ColourPencil</title>
+<title>Chroma Quill</title>
 <meta name="description" content="A vibe-writing app: per-project themes, backgrounds, page styles and your own music, with a visualizer, synonyms and proofreading.">
 <meta name="theme-color" content="#1b1430">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -15,7 +15,7 @@
 <script>
 // If this page is an older saved copy than the live site, fetch the new one and reload once.
 {
-  const V = '202612150023';
+  const V = '202612150029';
   fetch('version.txt', { cache: 'no-store' }).then(r => r.ok ? r.text() : V).then(live => {
     live = live.trim();
     if (live === V) return;
@@ -26,14 +26,14 @@
   }).catch(() => {});
 }
 </script>
-<link rel="stylesheet" href="css/style.css?v=202612150023">
+<link rel="stylesheet" href="css/style.css?v=202612150029">
 </head>
 <body>
 
 <div id="splash" class="splash" aria-hidden="true">
   <div class="sp-in">
     <img src="icon.svg" alt="" width="84" height="84" class="sp-icon">
-    <div class="sp-name">ColourPencil</div>
+    <div class="sp-name">Chroma Quill</div>
   </div>
 </div>
 <script>
@@ -48,7 +48,7 @@ setTimeout(() => document.getElementById('splash')?.remove(), 6000);
 <section id="home" class="home" hidden aria-label="Home">
   <div class="home-in">
     <header class="home-head">
-      <h1><img src="icon.svg" alt="" width="40" height="40"> ColourPencil</h1>
+      <h1><img src="icon.svg" alt="" width="40" height="40"> Chroma Quill</h1>
       <div class="home-actions">
         <button id="installBtn" class="ghost-btn" hidden>Install app</button>
         <button id="homeContinue" class="cta" hidden></button>
@@ -83,7 +83,7 @@ setTimeout(() => document.getElementById('splash')?.remove(), 6000);
   <button class="icon" id="homeBtn" aria-label="Home" title="Home: projects and stats"><img src="icon.svg" alt="" width="26" height="26"></button>
   <button class="icon" id="menuBtn" aria-label="Scenes" title="Scenes"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
   <div class="crumbs">
-    <span id="projName" class="proj">ColourPencil</span>
+    <span id="projName" class="proj">Chroma Quill</span>
     <input id="sceneTitle" aria-label="Scene title" placeholder="Untitled scene">
   </div>
   <nav class="tools">
@@ -356,17 +356,17 @@ setTimeout(() => document.getElementById('splash')?.remove(), 6000);
 <script type="importmap">
 {
   "imports": {
-    "./js/app.js": "./js/app.js?v=202612150023",
-    "./js/db.js": "./js/db.js?v=202612150023",
-    "./js/editor.js": "./js/editor.js?v=202612150023",
-    "./js/home.js": "./js/home.js?v=202612150023",
-    "./js/look.js": "./js/look.js?v=202612150023",
-    "./js/md.js": "./js/md.js?v=202612150023",
-    "./js/music.js": "./js/music.js?v=202612150023",
-    "./js/pager.js": "./js/pager.js?v=202612150023",
-    "./js/presets.js": "./js/presets.js?v=202612150023",
-    "./js/spotify.js": "./js/spotify.js?v=202612150023",
-    "./js/tools.js": "./js/tools.js?v=202612150023"
+    "./js/app.js": "./js/app.js?v=202612150029",
+    "./js/db.js": "./js/db.js?v=202612150029",
+    "./js/editor.js": "./js/editor.js?v=202612150029",
+    "./js/home.js": "./js/home.js?v=202612150029",
+    "./js/look.js": "./js/look.js?v=202612150029",
+    "./js/md.js": "./js/md.js?v=202612150029",
+    "./js/music.js": "./js/music.js?v=202612150029",
+    "./js/pager.js": "./js/pager.js?v=202612150029",
+    "./js/presets.js": "./js/presets.js?v=202612150029",
+    "./js/spotify.js": "./js/spotify.js?v=202612150029",
+    "./js/tools.js": "./js/tools.js?v=202612150029"
   }
 }
 </script>
@@ -381,6 +381,6 @@ setTimeout(() => document.getElementById('splash')?.remove(), 6000);
   btn.onclick = async () => { if (!ask) return; ask.prompt(); await ask.userChoice; ask = null; btn.hidden = true; };
 }
 </script>
-<script type="module" src="./js/app.js?v=202612150023"></script>
+<script type="module" src="./js/app.js?v=202612150029"></script>
 </body>
 </html>
