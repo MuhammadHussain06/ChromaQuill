@@ -11,29 +11,51 @@ let url = null;
 let A = null, B = null;
 let seeking = false;
 let hooks = { onStart() {}, onTime() {} };
+let toast;
+
+// An external source (Spotify) replaces the local audio element while active.
+// Adapter: { toggle(), next(), prev(), seek(sec), repeat(on) }
+let ext = null;
+let extState = { id: null, name: '', t: 0, d: 0, paused: true };
 
 const fmt = t => isFinite(t) ? `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}` : '0:00';
+const pos = () => ext ? extState.t : audio.currentTime;
+const dur = () => ext ? extState.d : audio.duration;
+function seekTo(t) {
+  if (ext) { extState.t = t; ext.seek(t); } else audio.currentTime = t;
+}
 
 export function init(h) { hooks = { ...hooks, ...h }; }
+export function setToast(fn) { toast = fn; }
 
 export function setSongs(list) {
   songs = list;
   if (cur && !songs.find(s => s.id === cur.id)) stop();
 }
 
-export const current = () => cur;
-export const playing = () => !audio.paused;
+export const current = () => ext ? (extState.id ? { id: extState.id, name: extState.name } : null) : cur;
+export const external = () => !!ext;
+export const time = pos;
+
+function render() {
+  const t = pos(), d = dur(), paused = ext ? extState.paused : audio.paused;
+  if (!seeking && d) el.seek.value = t / d * 1000;
+  el.time.textContent = `${fmt(t)} / ${fmt(d)}`;
+  el.play.textContent = paused ? '▶' : '❚❚';
+  el.play.setAttribute('aria-label', paused ? 'Play' : 'Pause');
+}
 
 export function stop() {
   audio.pause(); audio.removeAttribute('src'); audio.load();
   if (url) URL.revokeObjectURL(url);
   url = null; cur = null; clearAB();
-  el.name.textContent = '—'; el.play.textContent = '▶';
+  if (!ext) { el.name.textContent = '—'; el.play.textContent = '▶'; }
 }
 
 export async function load(id, at = 0, autoplay = true) {
   const song = songs.find(s => s.id === id);
   if (!song) return;
+  if (ext) { toast?.('Switch back to local files in Music to play your songs'); return; }
   if (url) URL.revokeObjectURL(url);
   url = URL.createObjectURL(song.blob);
   cur = song; clearAB();
@@ -55,11 +77,13 @@ async function playNow() {
 }
 
 export function toggle() {
+  if (ext) { ext.toggle(); return; }
   if (!cur) { if (songs[0]) load(songs[0].id); return; }
   audio.paused ? playNow() : audio.pause();
 }
 
 function step(d) {
+  if (ext) { d > 0 ? ext.next() : ext.prev(); return; }
   if (!songs.length) return;
   const i = cur ? songs.findIndex(s => s.id === cur.id) : -1;
   load(songs[(i + d + songs.length) % songs.length].id);
@@ -67,64 +91,98 @@ function step(d) {
 export const next = () => step(1);
 export const prev = () => step(-1);
 
+/* external source */
+
+export function useExternal(adapter) {
+  if (!audio.paused) audio.pause();
+  ext = adapter;
+  extState = { id: null, name: '', t: 0, d: 0, paused: true };
+  clearAB(); viz.stop();
+  el.loop.classList.remove('on');
+  el.name.textContent = 'Spotify: waiting for a song…';
+  render(); show();
+}
+
+export function useLocal() {
+  if (!ext) return;
+  ext = null;
+  clearAB();
+  el.name.textContent = cur?.name || '—';
+  render();
+  if (!cur) hide();
+}
+
+// Called by the adapter with fresh playback state about once a second.
+export function extTick(s) {
+  if (!ext) return;
+  const prev = extState;
+  extState = s;
+  if (s.id !== prev.id) clearAB();
+  if (s.id && !s.paused && (s.id !== prev.id || prev.paused)) hooks.onStart({ id: s.id, name: s.name });
+  if (B != null && s.t >= B) seekTo(A);
+  el.name.textContent = s.id ? s.name : 'Spotify: nothing playing';
+  render(); drawAB();
+}
+
+/* A–B loop */
+
 function clearAB() {
   A = B = null;
   el.a.classList.remove('on'); el.b.classList.remove('on');
   el.ab.style.width = '0';
 }
 function drawAB() {
-  const d = audio.duration;
+  const d = dur();
   if (!d || A == null) { el.ab.style.width = '0'; return; }
   const end = B ?? d;
   el.ab.style.left = (A / d * 100) + '%';
   el.ab.style.width = ((end - A) / d * 100) + '%';
 }
+const hasTrack = () => ext ? !!extState.id : !!cur;
 
 export function show() { el.player.hidden = false; el.pill.hidden = true; }
-export function hide() { el.player.hidden = true; el.pill.hidden = !cur; }
+export function hide() { el.player.hidden = true; el.pill.hidden = !hasTrack() && !ext; }
 
 el.play.onclick = toggle;
 $('pNext').onclick = next;
 $('pPrev').onclick = prev;
-$('pBack').onclick = () => { audio.currentTime = Math.max(0, audio.currentTime - 10); };
-$('pFwd').onclick = () => { audio.currentTime = Math.min(audio.duration || 0, audio.currentTime + 10); };
+$('pBack').onclick = () => seekTo(Math.max(0, pos() - 10));
+$('pFwd').onclick = () => seekTo(Math.min(dur() || 0, pos() + 10));
 $('pMin').onclick = hide;
 el.pill.onclick = show;
-el.loop.onclick = () => { audio.loop = !audio.loop; el.loop.classList.toggle('on', audio.loop); };
+el.loop.onclick = () => {
+  const on = !el.loop.classList.contains('on');
+  el.loop.classList.toggle('on', on);
+  ext ? ext.repeat(on) : (audio.loop = on);
+};
 el.a.onclick = () => {
-  if (!cur) return;
+  if (!hasTrack()) return;
   if (A != null) { clearAB(); return; }
-  A = audio.currentTime; el.a.classList.add('on'); drawAB();
+  A = pos(); el.a.classList.add('on'); drawAB();
 };
 el.b.onclick = () => {
-  if (!cur || A == null) return;
+  if (!hasTrack() || A == null) return;
   if (B != null) { B = null; el.b.classList.remove('on'); drawAB(); return; }
-  if (audio.currentTime <= A + .5) return;
-  B = audio.currentTime; el.b.classList.add('on'); drawAB();
-  audio.currentTime = A;
+  if (pos() <= A + .5) return;
+  B = pos(); el.b.classList.add('on'); drawAB();
+  seekTo(A);
 };
 
 el.seek.addEventListener('input', () => { seeking = true; });
 el.seek.addEventListener('change', () => {
-  if (audio.duration) audio.currentTime = el.seek.value / 1000 * audio.duration;
+  if (dur()) seekTo(el.seek.value / 1000 * dur());
   seeking = false;
 });
 
-audio.addEventListener('play', () => { el.play.textContent = '❚❚'; el.play.setAttribute('aria-label', 'Pause'); hooks.onStart(cur); viz.start(); });
-audio.addEventListener('pause', () => { el.play.textContent = '▶'; el.play.setAttribute('aria-label', 'Play'); viz.stop(); });
+audio.addEventListener('play', () => { render(); hooks.onStart(cur); viz.start(); });
+audio.addEventListener('pause', () => { render(); viz.stop(); });
 audio.addEventListener('timeupdate', () => {
-  const t = audio.currentTime, d = audio.duration;
-  if (B != null && t >= B) audio.currentTime = A;
-  if (!seeking && d) el.seek.value = t / d * 1000;
-  el.time.textContent = `${fmt(t)} / ${fmt(d)}`;
-  hooks.onTime(cur, t);
+  if (ext) return;
+  if (B != null && audio.currentTime >= B) audio.currentTime = A;
+  render();
+  hooks.onTime(cur, audio.currentTime);
 });
 audio.addEventListener('ended', () => { if (!audio.loop) next(); });
-
-let toast;
-export function setToast(fn) { toast = fn; }
-
-export const time = () => audio.currentTime;
 
 // Visualizer: an analyser sits between the audio element and the speakers.
 export const viz = (() => {
@@ -204,7 +262,7 @@ export const viz = (() => {
     raf = requestAnimationFrame(frame);
   }
   function start() {
-    if (raf || type === 'off' || !an || audio.paused || reduce.matches) return;
+    if (raf || type === 'off' || !an || audio.paused || ext || reduce.matches) return;
     size(); raf = requestAnimationFrame(frame);
   }
   function stop() {

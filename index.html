@@ -145,6 +145,23 @@
 
   <h3>Played while writing this project</h3>
   <ol id="history" class="history"></ol>
+
+  <details id="spotify" class="extra">
+    <summary>Have Spotify Premium™? Hook music up directly!</summary>
+    <p class="hint">An optional extra for the patient. It needs Spotify Premium and a one-time setup of about five minutes, and it can't do everything local files can (no visualizer). <a href="spotify.html" target="_blank" rel="noopener">Read the setup guide first</a>.</p>
+    <div id="spOff">
+      <label class="field">Your Client ID
+        <input id="spClient" autocomplete="off" spellcheck="false" placeholder="32 letters and numbers">
+      </label>
+      <button id="spConnect" class="wide">Connect Spotify</button>
+    </div>
+    <div id="spOn" hidden>
+      <p id="spStatus" class="hint"></p>
+      <button id="spUse" class="wide">Play through Spotify</button>
+      <button id="spLocal" class="wide" hidden>Back to my own files</button>
+      <button id="spDisconnect" class="wide quiet">Disconnect</button>
+    </div>
+  </details>
 </aside>
 
 <div id="player" class="player" hidden>

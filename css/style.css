@@ -117,7 +117,7 @@ button { cursor: pointer; }
 .drawer {
   position: fixed; top: 56px; bottom: 0; z-index: 30; width: min(360px, 92vw);
   background: var(--ui); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
-  padding: 14px 16px 40px; overflow-y: auto; transition: transform .25s ease;
+  padding: 14px 16px 110px; overflow-y: auto; transition: transform .25s ease;
   border: 1px solid var(--line);
 }
 .drawer.left { left: 0; transform: translateX(-105%); }
@@ -220,3 +220,12 @@ select option { color: #111; }
 .pop .ask { display: flex; gap: 6px; }
 .pop .ask input { flex: 1; font-size: 16px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--soft); }
 .pop .ask button { padding: 8px 14px; border-radius: 8px; border: 0; background: var(--accent); color: #1a1026; }
+
+/* tucked-away extras */
+.extra { margin-top: 40px; padding-top: 14px; border-top: 1px solid var(--line); font-size: 13px; }
+.extra summary { cursor: pointer; opacity: .55; padding: 6px 0; }
+.extra summary:hover, .extra[open] summary { opacity: .9; }
+.extra a { color: var(--accent); }
+.field { display: grid; gap: 6px; margin-top: 12px; font-size: 13px; }
+.field input { font-size: 16px; padding: 9px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--soft); font-family: "JetBrains Mono", monospace; }
+.drawer button.quiet { background: transparent; opacity: .7; }

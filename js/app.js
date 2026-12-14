@@ -1,6 +1,7 @@
 import * as db from './db.js';
 import * as look from './look.js';
 import * as music from './music.js';
+import * as spotify from './spotify.js';
 import { synonyms, proofread, closePop } from './tools.js';
 import { DEFAULTS, PAGE_STYLES, BG_GRADIENTS, BG_SOLIDS, TEXT_SOLIDS, TEXT_GRADIENTS, FONTS } from './presets.js';
 
@@ -286,10 +287,10 @@ $('exportProj').onclick = async () => {
   const dir = zip.folder(safeName(project.name));
   scenes.forEach((s, i) => dir.file(`${String(i + 1).padStart(2, '0')} ${safeName(s.title)}.md`, `# ${s.title}\n\n${s.text}\n`));
   const { imgDesk, imgPhone, ...settings } = project.settings;
-  const songName = id => songs.find(x => x.id === id)?.name || null;
+  const songName = id => songs.find(x => x.id === id)?.name || project.history[id]?.name || null;
   dir.file('project.json', JSON.stringify({
     name: project.name, settings,
-    lastSong: project.lastSong && { song: songName(project.lastSong.id), at: Math.round(project.lastSong.at) },
+    lastSong: project.lastSong && { song: songName(project.lastSong.id), at: Math.round(project.lastSong.at || 0) },
     soundtrack: Object.entries(project.history).map(([id, h]) => ({ song: songName(id) || h.name, plays: h.plays, last: new Date(h.last).toISOString() })),
     scenes: scenes.map(s => ({ title: s.title, songs: (s.songs || []).map(songName).filter(Boolean) })),
   }, null, 2));
@@ -513,6 +514,7 @@ function syncMusicPanel() {
   $('vizColor').value = S().vizColor;
 }
 
+let quietResume = false;
 async function resumeLastSong() {
   syncMusicPanel();
   const last = project.lastSong;
@@ -525,8 +527,29 @@ async function resumeLastSong() {
   await music.load(last.id, last.at, false);
   const name = songs.find(s => s.id === last.id).name;
   $('nowSong').textContent = '♪ ' + name;
-  toast(`Ready where you left off: ${name}`);
+  if (quietResume) quietResume = false;
+  else toast(`Ready where you left off: ${name}`);
 }
+
+/* ---------- spotify (optional) ---------- */
+
+function syncSpotify() {
+  const on = spotify.connected();
+  $('spOff').hidden = on;
+  $('spOn').hidden = !on;
+  $('spClient').value = spotify.clientId();
+  const mode = spotify.activeMode();
+  $('spUse').hidden = !!mode;
+  $('spLocal').hidden = !mode;
+  $('spStatus').textContent = !mode ? 'Connected. Your own files are playing for now.'
+    : mode === 'tab' ? 'Playing through Spotify in this tab.'
+    : 'Controlling the Spotify app on this device. Start a song there if nothing shows.';
+}
+spotify.init({ toast, onChange: syncSpotify });
+$('spConnect').onclick = () => spotify.connect($('spClient').value);
+$('spUse').onclick = () => spotify.use();
+$('spLocal').onclick = () => spotify.stopUsing();
+$('spDisconnect').onclick = () => spotify.disconnect();
 
 /* ---------- tools ---------- */
 
@@ -536,6 +559,8 @@ $('proofBtn').onclick = () => proofread(editor, $('proofBtn'), toast);
 /* ---------- start ---------- */
 
 async function start() {
+  if (await spotify.handleRedirect()) { quietResume = true; openDrawer('music'); $('spotify').open = true; }
+  syncSpotify();
   let list = await db.all('projects');
   if (!list.length) {
     const p = await newProject('My first project');

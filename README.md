@@ -15,6 +15,7 @@ A vibe-writing app. Every project gets its own look and its own soundtrack, so o
   - Visualizer: bars, wave or rings, in a colour you pick
   - Remembers the last song and where you stopped, and keeps a history of everything you played while writing the project (its soundtrack)
   - Records which songs played during each scene
+- **Optional Spotify Premium connection**, tucked away at the bottom of Music. Each user makes their own free Spotify developer app (Spotify caps shared apps at a few users), so there's a [setup guide](spotify.html) that's upfront about what does and doesn't work. On a computer it plays inside the tab with the Web Playback SDK; on phones it remote-controls the Spotify app.
 - **Synonyms** for the word at the cursor, via the free [Datamuse API](https://www.datamuse.com/api/)
 - **Proofreading** of a scene or selection, via the free [LanguageTool](https://languagetool.org/) API. Suggestions only; nothing is rewritten unless you tap a fix.
 - Autosaves as you type. No accounts, no server.
@@ -47,6 +48,8 @@ js/app.js         projects, scenes, look panel, music panel, export/import
 js/look.js        applies a project's look; background and sparkles
 js/music.js       audio player, A–B loop, visualizer
 js/tools.js       synonyms and proofreading
+js/spotify.js     optional Spotify Premium connection (PKCE login, playback)
+spotify.html      Spotify setup guide
 js/presets.js     defaults, swatches, fonts
 js/db.js          IndexedDB wrapper
 ```
@@ -55,7 +58,7 @@ js/db.js          IndexedDB wrapper
 
 - Desktop and Android builds with Tauri, saving projects as plain .md folders on disk
 - Folder sync between devices (for example with Syncthing)
-- Optional Spotify playback for Premium users
+- Native media-session control (lock-screen player) so any music app works without setup
 
 ## License
 
