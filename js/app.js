@@ -732,7 +732,15 @@ document.fonts?.ready.then(() => project && grow());
 let panelW = innerWidth;
 addEventListener('resize', () => { if (innerWidth !== panelW) { panelW = innerWidth; syncPanels(); } });
 
-start().catch(err => {
+// Keeps the startup screen up long enough to read, then fades it out.
+function hideSplash() {
+  const sp = $('splash');
+  if (!sp) return;
+  const wait = Math.max(0, 1300 - performance.now());
+  setTimeout(() => { sp.classList.add('out'); setTimeout(() => sp.remove(), 500); }, wait);
+}
+
+start().then(hideSplash, err => { hideSplash(); throw err; }).catch(err => {
   console.error(err);
   toast('Storage is unavailable here, so nothing will be saved.');
 });

@@ -20,6 +20,36 @@ button { cursor: pointer; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 
+/* startup screen */
+.splash {
+  position: fixed; inset: 0; z-index: 100; display: grid; place-items: center;
+  background: radial-gradient(800px 500px at 50% 40%, #2a1f47, #15111f 70%);
+  transition: opacity .45s ease, visibility .45s;
+}
+.splash.out { opacity: 0; visibility: hidden; }
+.sp-in { display: grid; justify-items: center; gap: 18px; }
+.sp-icon {
+  width: 112px; height: 112px; border-radius: 26px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, .45), 0 0 0 1px rgba(255, 255, 255, .06);
+  animation: sp-pop .7s cubic-bezier(.2, .9, .3, 1.2) both;
+}
+.sp-name {
+  font: 700 clamp(30px, 8vw, 44px)/1 Inter, system-ui, sans-serif; letter-spacing: -.01em; color: #f4f1ff;
+  animation: sp-up .6s .2s ease both;
+}
+.sp-name span {
+  background: linear-gradient(90deg, #ff4d6d, #ff9f1c, #ffd60a, #2ec27e, #3a86ff, #9b5de5);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.sp-line {
+  width: 180px; height: 4px; border-radius: 2px; transform-origin: left;
+  background: linear-gradient(90deg, #ff4d6d, #ff9f1c, #ffd60a, #2ec27e, #3a86ff, #9b5de5);
+  animation: sp-draw .8s .45s cubic-bezier(.6, 0, .2, 1) both;
+}
+@keyframes sp-pop { from { transform: scale(.6) rotate(-12deg); opacity: 0; } }
+@keyframes sp-up { from { transform: translateY(10px); opacity: 0; } }
+@keyframes sp-draw { from { transform: scaleX(0); } }
+
 /* background layers */
 #bg, #sparkles, #viz { position: fixed; inset: 0; width: 100%; height: 100%; }
 #bg { z-index: 0; background-size: cover; background-position: center; }

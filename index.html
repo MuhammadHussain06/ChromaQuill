@@ -15,7 +15,7 @@
 <script>
 // If this page is an older saved copy than the live site, fetch the new one and reload once.
 {
-  const V = '202612150010';
+  const V = '202612150013';
   fetch('version.txt', { cache: 'no-store' }).then(r => r.ok ? r.text() : V).then(live => {
     live = live.trim();
     if (live === V) return;
@@ -26,9 +26,21 @@
   }).catch(() => {});
 }
 </script>
-<link rel="stylesheet" href="css/style.css?v=202612150010">
+<link rel="stylesheet" href="css/style.css?v=202612150013">
 </head>
 <body>
+
+<div id="splash" class="splash" aria-hidden="true">
+  <div class="sp-in">
+    <img src="icon.svg" alt="" width="112" height="112" class="sp-icon">
+    <div class="sp-name"><span>Colour</span>Pencil</div>
+    <div class="sp-line"></div>
+  </div>
+</div>
+<script>
+// Startup screen: the app removes it once a project is ready; this is a fallback if it never says so.
+setTimeout(() => document.getElementById('splash')?.remove(), 6000);
+</script>
 
 <div id="bg" aria-hidden="true"></div>
 <canvas id="sparkles" aria-hidden="true"></canvas>
@@ -345,17 +357,17 @@
 <script type="importmap">
 {
   "imports": {
-    "./js/app.js": "./js/app.js?v=202612150010",
-    "./js/db.js": "./js/db.js?v=202612150010",
-    "./js/editor.js": "./js/editor.js?v=202612150010",
-    "./js/home.js": "./js/home.js?v=202612150010",
-    "./js/look.js": "./js/look.js?v=202612150010",
-    "./js/md.js": "./js/md.js?v=202612150010",
-    "./js/music.js": "./js/music.js?v=202612150010",
-    "./js/pager.js": "./js/pager.js?v=202612150010",
-    "./js/presets.js": "./js/presets.js?v=202612150010",
-    "./js/spotify.js": "./js/spotify.js?v=202612150010",
-    "./js/tools.js": "./js/tools.js?v=202612150010"
+    "./js/app.js": "./js/app.js?v=202612150013",
+    "./js/db.js": "./js/db.js?v=202612150013",
+    "./js/editor.js": "./js/editor.js?v=202612150013",
+    "./js/home.js": "./js/home.js?v=202612150013",
+    "./js/look.js": "./js/look.js?v=202612150013",
+    "./js/md.js": "./js/md.js?v=202612150013",
+    "./js/music.js": "./js/music.js?v=202612150013",
+    "./js/pager.js": "./js/pager.js?v=202612150013",
+    "./js/presets.js": "./js/presets.js?v=202612150013",
+    "./js/spotify.js": "./js/spotify.js?v=202612150013",
+    "./js/tools.js": "./js/tools.js?v=202612150013"
   }
 }
 </script>
@@ -370,6 +382,6 @@
   btn.onclick = async () => { if (!ask) return; ask.prompt(); await ask.userChoice; ask = null; btn.hidden = true; };
 }
 </script>
-<script type="module" src="./js/app.js?v=202612150010"></script>
+<script type="module" src="./js/app.js?v=202612150013"></script>
 </body>
 </html>
