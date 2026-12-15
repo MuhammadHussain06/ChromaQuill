@@ -737,7 +737,7 @@ addEventListener('keydown', e => {
 
 stage.addEventListener('wheel', e => {
   if (e.ctrlKey) return;
-  if (mode() === 'scroll') return; // documents scroll normally
+  if (mode() === 'scroll' || mode() === 'flow') return; // documents scroll normally
   e.preventDefault();
   if (busy) return;
   wheel = performance.now() - wheelT > 400 ? e.deltaY : wheel + e.deltaY;
