@@ -1,5 +1,6 @@
 // Rich-text editing on a contenteditable element, limited to the formatting Chroma Quill supports.
 import { STYLE_TAGS } from './presets.js';
+import { mdToHtml, inlineMd } from './md.js';
 
 const editor = document.getElementById('editor');
 const TAG_STYLE = Object.fromEntries(Object.entries(STYLE_TAGS).map(([k, v]) => [v, k]));
@@ -141,13 +142,30 @@ editor.addEventListener('keydown', e => {
 });
 
 // Paste keeps supported formatting only.
+const MD = /\*\*[^*\n]+\*\*|(^|[\s(])\*[^*\s][^*\n]*\*|~~[^~\n]+~~|^#{1,4}\s/m;
+
 editor.addEventListener('paste', e => {
   e.preventDefault();
   const html = e.clipboardData.getData('text/html');
   const text = e.clipboardData.getData('text/plain');
   if (html) document.execCommand('insertHTML', false, sanitize(html));
-  else document.execCommand('insertText', false, text);
+  else if (MD.test(text)) {
+    // Plain text written in Markdown keeps its formatting; one line stays inline.
+    const one = !/\n/.test(text.trim()) && !/^\s*(#{1,4}\s|[-*+]\s|\d+[.)]\s)/.test(text);
+    document.execCommand('insertHTML', false, one ? sanitize(inlineMd(text.trim())) : mdToHtml(text));
+  } else document.execCommand('insertText', false, text);
+  tidyPaste();
 });
+
+// insertHTML copies the surrounding computed size and background onto pasted inline text.
+function tidyPaste() {
+  for (const el of editor.querySelectorAll('span[style], b[style], i[style], u[style], s[style]')) {
+    el.style.removeProperty('font-size');
+    el.style.removeProperty('background-color');
+    if (!el.getAttribute('style').trim()) el.removeAttribute('style');
+    if (el.tagName === 'SPAN' && !el.attributes.length) el.replaceWith(...el.childNodes);
+  }
+}
 
 // Copy and cut put clean formatting and plain text on the clipboard, without the
 // page-layout spacing the editor uses internally.

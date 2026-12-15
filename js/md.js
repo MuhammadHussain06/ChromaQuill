@@ -36,7 +36,7 @@ export function htmlToMd(html) {
   return blocks.join('\n\n') + '\n';
 }
 
-function inlineMd(s) {
+export function inlineMd(s) {
   return esc(s)
     .replace(/&lt;u&gt;(.+?)&lt;\/u&gt;/g, '<u>$1</u>')
     .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
